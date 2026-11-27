@@ -189,8 +189,6 @@ func (p *PauseTemplate) search(ctx context.Context, node dbsql.Node, search *opt
 						for _, v := range []string{"id", "duration", "cause"} {
 							causesDerivedFields.WithField(v)
 						}
-
-						causesDerived.WithDerived("cause", causesDerived.DerivedByName("cause"))
 					}
 
 					var (
@@ -212,16 +210,7 @@ func (p *PauseTemplate) search(ctx context.Context, node dbsql.Node, search *opt
 						case "cause":
 							pauseCause := b.PauseCauseTable
 
-							causeDerived := causesDerived.DerivedByName(causesDerivedField)
-
-							causeDerivedFields := causeDerived.Fields()
-							if len(causeDerivedFields) == 0 {
-								for _, v := range []string{"id", "name"} {
-									causeDerivedFields.WithField(v)
-								}
-							}
-
-							causes.SelectMore(b.Alias(b.JSONBuildObject(b.Lookup(pauseCause, causeDerivedFields...)), causesDerivedField)).JoinWithOption(
+							causes.SelectMore(b.Alias(b.OptionalLookup(pauseCause), causesDerivedField)).JoinWithOption(
 								b.LeftJoin(pauseCause,
 									b.Equal(pauseCause.Ident("id"), pauseTemplateCause.Ident("pause_cause_id")),
 								),
