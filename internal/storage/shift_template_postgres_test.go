@@ -93,8 +93,8 @@ func TestCreateTemplateShiftsRefusesAnOverlapWholeOnPostgres(t *testing.T) {
 		t.Fatalf("err = %v %v, want %v", err, got, want)
 	}
 
-	if v := model.ViolationsOf(err)[0]; v.ShiftID != ids[0] || !v.StartAt.Equal(existing.Start) || !v.EndAt.Equal(existing.End) {
-		t.Errorf("the overlap names shift %d %v..%v, want %d %v..%v", v.ShiftID, v.StartAt, v.EndAt, ids[0], existing.Start, existing.End)
+	if v := model.ViolationsOf(err)[0]; v.ShiftID != ids[0] || !v.StartAt.Equal(existing.Start) || !v.EndAt.Equal(existing.End) || v.Schedule == nil || v.Schedule.ID != 1 {
+		t.Errorf("the overlap names shift %d %v..%v of %+v, want %d %v..%v of schedule 1", v.ShiftID, v.StartAt, v.EndAt, v.Schedule, ids[0], existing.Start, existing.End)
 	}
 
 	if got := writtenDays(t, s); !slices.Equal(got, []string{"1 2026-11-12 0"}) {

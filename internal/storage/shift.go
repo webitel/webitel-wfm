@@ -404,7 +404,9 @@ SELECT EXISTS (SELECT 1
        taken.name                     AS taken_name,
        overlap.id                     AS overlap_id,
        overlap.start_at               AS overlap_start,
-       overlap.end_at                 AS overlap_end
+       overlap.end_at                 AS overlap_end,
+       overlap.schedule_id            AS overlap_schedule_id,
+       overlap.schedule_name          AS overlap_schedule_name
 FROM unnest($2::bigint[], $3::date[], $4::timestamptz[], $5::timestamptz[])
          WITH ORDINALITY AS r(agent_id, schedule_at, start_at, end_at, n)
          LEFT JOIN LATERAL (SELECT ws.id, ws.name
@@ -417,7 +419,7 @@ FROM unnest($2::bigint[], $3::date[], $4::timestamptz[], $5::timestamptz[])
                               AND ws.state = $6
                               AND aws.schedule_at = r.schedule_at
                             LIMIT 1) taken ON true
-         LEFT JOIN LATERAL (SELECT aws.id, aws.start_at, aws.end_at
+         LEFT JOIN LATERAL (SELECT aws.id, aws.start_at, aws.end_at, ws.id AS schedule_id, ws.name AS schedule_name
                             FROM wfm.agent_working_schedule aws
                                      INNER JOIN wfm.working_schedule_agent wsa ON wsa.id = aws.working_schedule_agent_id
                                      INNER JOIN wfm.working_schedule ws ON ws.id = wsa.working_schedule_id
@@ -441,6 +443,9 @@ type shiftFacts struct {
 	OverlapID    *int64     `db:"overlap_id"`
 	OverlapStart *time.Time `db:"overlap_start"`
 	OverlapEnd   *time.Time `db:"overlap_end"`
+
+	OverlapScheduleID   *int64  `db:"overlap_schedule_id"`
+	OverlapScheduleName *string `db:"overlap_schedule_name"`
 }
 
 // shiftViolations checks the shifts against the schedule; except is the shift an edit replaces, 0 for none.
@@ -500,17 +505,23 @@ func shiftViolations(ctx context.Context, tx dbsql.Tx, s *shiftSchedule, in []*m
 
 		overlap := at
 		overlap.ShiftID, overlap.StartAt, overlap.EndAt = *f.OverlapID, *f.OverlapStart, *f.OverlapEnd
+		overlap.Schedule = &model.LookupItem{ID: *f.OverlapScheduleID, Name: f.OverlapScheduleName}
 
 		broke(overlap, ReasonShiftOverlap)
 	}
 
-	slices.SortFunc(out, func(a, b model.Violation) int {
+	return compactViolations(out), nil
+}
+
+// compactViolations orders violations by agent, date and reason, keeping the first of each.
+func compactViolations(out []model.Violation) []model.Violation {
+	slices.SortStableFunc(out, func(a, b model.Violation) int {
 		return cmp.Or(cmp.Compare(a.AgentID, b.AgentID), a.Date.Time.Compare(b.Date.Time), strings.Compare(a.Reason, b.Reason))
 	})
 
 	return slices.CompactFunc(out, func(a, b model.Violation) bool {
 		return a.AgentID == b.AgentID && a.Date.Time.Equal(b.Date.Time) && a.Reason == b.Reason
-	}), nil
+	})
 }
 
 func insertShifts(ctx context.Context, tx dbsql.Tx, user *model.SignedInUser, s *shiftSchedule, in []*model.Shift) ([]int64, error) {
