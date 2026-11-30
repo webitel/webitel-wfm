@@ -307,9 +307,9 @@ func (_c *MockAgentAbsenceManager_SearchAgentAbsence_Call) RunAndReturn(run func
 	return _c
 }
 
-// SearchAgentsAbsences provides a mock function with given fields: ctx, search
-func (_m *MockAgentAbsenceManager) SearchAgentsAbsences(ctx context.Context, search *options.Search) ([]*model.AgentAbsences, error) {
-	ret := _m.Called(ctx, search)
+// SearchAgentsAbsences provides a mock function with given fields: ctx, user, agentIDs, search
+func (_m *MockAgentAbsenceManager) SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agentIDs []int64, search *model.SearchItem) ([]*model.AgentAbsences, error) {
+	ret := _m.Called(ctx, user, agentIDs, search)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchAgentsAbsences")
@@ -317,19 +317,19 @@ func (_m *MockAgentAbsenceManager) SearchAgentsAbsences(ctx context.Context, sea
 
 	var r0 []*model.AgentAbsences
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Search) ([]*model.AgentAbsences, error)); ok {
-		return rf(ctx, search)
+	if rf, ok := ret.Get(0).(func(context.Context, *model.SignedInUser, []int64, *model.SearchItem) ([]*model.AgentAbsences, error)); ok {
+		return rf(ctx, user, agentIDs, search)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Search) []*model.AgentAbsences); ok {
-		r0 = rf(ctx, search)
+	if rf, ok := ret.Get(0).(func(context.Context, *model.SignedInUser, []int64, *model.SearchItem) []*model.AgentAbsences); ok {
+		r0 = rf(ctx, user, agentIDs, search)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*model.AgentAbsences)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, *options.Search) error); ok {
-		r1 = rf(ctx, search)
+	if rf, ok := ret.Get(1).(func(context.Context, *model.SignedInUser, []int64, *model.SearchItem) error); ok {
+		r1 = rf(ctx, user, agentIDs, search)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -344,14 +344,16 @@ type MockAgentAbsenceManager_SearchAgentsAbsences_Call struct {
 
 // SearchAgentsAbsences is a helper method to define mock.On call
 //   - ctx context.Context
-//   - search *options.Search
-func (_e *MockAgentAbsenceManager_Expecter) SearchAgentsAbsences(ctx interface{}, search interface{}) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
-	return &MockAgentAbsenceManager_SearchAgentsAbsences_Call{Call: _e.mock.On("SearchAgentsAbsences", ctx, search)}
+//   - user *model.SignedInUser
+//   - agentIDs []int64
+//   - search *model.SearchItem
+func (_e *MockAgentAbsenceManager_Expecter) SearchAgentsAbsences(ctx interface{}, user interface{}, agentIDs interface{}, search interface{}) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
+	return &MockAgentAbsenceManager_SearchAgentsAbsences_Call{Call: _e.mock.On("SearchAgentsAbsences", ctx, user, agentIDs, search)}
 }
 
-func (_c *MockAgentAbsenceManager_SearchAgentsAbsences_Call) Run(run func(ctx context.Context, search *options.Search)) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
+func (_c *MockAgentAbsenceManager_SearchAgentsAbsences_Call) Run(run func(ctx context.Context, user *model.SignedInUser, agentIDs []int64, search *model.SearchItem)) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(*options.Search))
+		run(args[0].(context.Context), args[1].(*model.SignedInUser), args[2].([]int64), args[3].(*model.SearchItem))
 	})
 	return _c
 }
@@ -361,7 +363,7 @@ func (_c *MockAgentAbsenceManager_SearchAgentsAbsences_Call) Return(_a0 []*model
 	return _c
 }
 
-func (_c *MockAgentAbsenceManager_SearchAgentsAbsences_Call) RunAndReturn(run func(context.Context, *options.Search) ([]*model.AgentAbsences, error)) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
+func (_c *MockAgentAbsenceManager_SearchAgentsAbsences_Call) RunAndReturn(run func(context.Context, *model.SignedInUser, []int64, *model.SearchItem) ([]*model.AgentAbsences, error)) *MockAgentAbsenceManager_SearchAgentsAbsences_Call {
 	_c.Call.Return(run)
 	return _c
 }

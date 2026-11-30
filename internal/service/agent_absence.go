@@ -18,7 +18,7 @@ type AgentAbsenceManager interface {
 	DeleteAgentAbsence(ctx context.Context, read *options.Read) error
 
 	CreateAgentsAbsences(ctx context.Context, search *options.Search, in []*model.AgentAbsences) ([]*model.AgentAbsences, error)
-	SearchAgentsAbsences(ctx context.Context, search *options.Search) ([]*model.AgentAbsences, bool, error)
+	SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agents *model.AgentSearch, search *model.SearchItem) ([]*model.AgentAbsences, bool, error)
 }
 
 type AgentAbsence struct {
@@ -79,13 +79,19 @@ func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, search *options
 	return out, nil
 }
 
-func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, search *options.Search) ([]*model.AgentAbsences, bool, error) {
-	out, err := a.storage.SearchAgentsAbsences(ctx, search)
+// SearchAgentsAbsences lists the agents engine gives the user, with or without absences.
+func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agents *model.AgentSearch, search *model.SearchItem) ([]*model.AgentAbsences, bool, error) {
+	ids, err := a.engine.AgentService().Agents(ctx, agents)
 	if err != nil {
 		return nil, false, err
 	}
 
-	next, out := model.ListResult(int32(search.Size()), out)
+	out, err := a.storage.SearchAgentsAbsences(ctx, user, ids, search)
+	if err != nil {
+		return nil, false, err
+	}
+
+	next, out := model.ListResult(search.Limit(), out)
 
 	return out, next, nil
 }
