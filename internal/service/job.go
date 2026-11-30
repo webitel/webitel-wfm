@@ -31,12 +31,19 @@ type JobHandler interface {
 	Run(ctx context.Context, job *model.Job) error
 }
 
+// DailyJobHandler is a handler whose jobs the leader queues itself, once a day at DailyAt past midnight UTC.
+type DailyJobHandler interface {
+	JobHandler
+	DailyAt() time.Duration
+}
+
 // JobExecutor runs queued jobs on the leader, one at a time.
 type JobExecutor struct {
 	jobs     storage.JobManager
 	handlers map[model.JobKind]JobHandler
 	owner    string
 	log      *slog.Logger
+	now      func() time.Time
 
 	poll    time.Duration
 	timeout time.Duration
@@ -50,6 +57,7 @@ func NewJobExecutor(jobs storage.JobManager, handlers []JobHandler, cfg *config.
 		handlers: make(map[model.JobKind]JobHandler, len(handlers)),
 		owner:    cfg.Service.NodeID,
 		log:      log.With("component", "job_executor"),
+		now:      time.Now,
 		poll:     time.Second,
 		timeout:  cfg.JobTimeout,
 		grace:    time.Minute,
@@ -71,11 +79,16 @@ func (e *JobExecutor) Run(ctx context.Context, tick func()) error {
 	}
 
 	kinds := slices.Collect(maps.Keys(e.handlers))
+	queued := make(map[model.JobKind]time.Time)
 	poll := time.NewTicker(e.poll)
 
 	defer poll.Stop()
 
 	for {
+		if err := e.queueDaily(ctx, queued); err != nil {
+			return err
+		}
+
 		if _, err := e.jobs.RecoverExpired(ctx); err != nil {
 			return err
 		}
@@ -96,6 +109,36 @@ func (e *JobExecutor) Run(ctx context.Context, tick func()) error {
 			tick()
 		}
 	}
+}
+
+// queueDaily queues the last due run of each daily job, so a missed run goes in once and older ones are not made up.
+// queued holds each kind's last run, so a turn inserts only a new one; the unique index drops another leader's.
+func (e *JobExecutor) queueDaily(ctx context.Context, queued map[model.JobKind]time.Time) error {
+	now := e.now().UTC()
+
+	for kind, h := range e.handlers {
+		daily, ok := h.(DailyJobHandler)
+		if !ok {
+			continue
+		}
+
+		due := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Add(daily.DailyAt())
+		if due.After(now) {
+			due = due.AddDate(0, 0, -1)
+		}
+
+		if queued[kind].Equal(due) {
+			continue
+		}
+
+		if _, err := e.jobs.Enqueue(ctx, &model.Job{Kind: kind, ScheduledFor: &due}); err != nil {
+			return err
+		}
+
+		queued[kind] = due
+	}
+
+	return nil
 }
 
 // execute runs the job's handler under the timeout and cancels it once the job is no longer this
