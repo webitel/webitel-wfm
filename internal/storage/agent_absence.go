@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/huandu/go-sqlbuilder"
+
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
@@ -20,7 +22,7 @@ type AgentAbsenceManager interface {
 	DeleteAgentAbsence(ctx context.Context, read *options.Read) error
 
 	CreateAgentsAbsences(ctx context.Context, search *options.Search, in []*model.AgentAbsences) ([]*model.AgentAbsences, error)
-	SearchAgentsAbsences(ctx context.Context, search *options.Search) ([]*model.AgentAbsences, error)
+	SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agentIDs []int64, search *model.SearchItem) ([]*model.AgentAbsences, error)
 }
 
 type AgentAbsence struct {
@@ -129,8 +131,46 @@ func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, search *options
 	return a.searchByAgent(ctx, a.db.Primary(), search)
 }
 
-func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, search *options.Search) ([]*model.AgentAbsences, error) {
-	return a.searchByAgent(ctx, a.db.StandbyPreferred(), search)
+// SearchAgentsAbsences lists a page of agentIDs by name, each with its absences in the period.
+func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agentIDs []int64, search *model.SearchItem) ([]*model.AgentAbsences, error) {
+	const name = "coalesce(u.name, u.username)"
+
+	var desc string
+	if search.Sort != nil && *search.Sort == "-name" {
+		desc = " DESC"
+	}
+
+	// total counts the agents before LIMIT; a page past the last one has no row to carry it.
+	page := b.Select("a.id", name+" AS name", "count(*) OVER () AS total").
+		From("call_center.cc_agent a").
+		Join("directory.wbt_user u", "u.id = a.user_id")
+	// A deactivated agent cannot be planned, so it is not listed.
+	page.Where(page.Equal("a.domain_id", user.DomainID), "a.id = ANY("+page.Var(agentIDs)+")", "u.deleted_at ISNULL")
+
+	if search.Search != nil && *search.Search != "" {
+		page.Where(page.ILike(name, search.SearchBy()))
+	}
+
+	page.OrderBy(name+desc, "a.id").Limit(int(search.Limit())).Offset(int(search.Offset()))
+
+	sb := b.Select("call_center.cc_get_lookup(p.id, p.name) AS agent",
+		`coalesce(jsonb_agg(jsonb_build_object('id', aa.id, 'absent_at', aa.absent_at, 'absence_type_id', aa.absence_type_id,
+			'created_at', aa.created_at, 'updated_at', aa.updated_at) ORDER BY aa.absent_at) FILTER (WHERE aa.id IS NOT NULL), '[]') AS absence`,
+		"p.total")
+	// The period narrows the absences, not the agents: an agent without any still comes back.
+	sql, args := sb.From(sb.BuilderAs(page, "p")).
+		JoinWithOption(sqlbuilder.LeftJoin, "wfm.agent_absence aa", sb.Equal("aa.domain_id", user.DomainID), "aa.agent_id = p.id",
+			sb.Between("aa.absent_at", search.Date.From, search.Date.To)).
+		GroupBy("p.id", "p.name", "p.total").
+		OrderBy("p.name"+desc, "p.id").
+		Build()
+
+	var items []*model.AgentAbsences
+	if err := a.db.StandbyPreferred().Select(ctx, &items, sql, args...); err != nil {
+		return nil, err
+	}
+
+	return items, nil
 }
 
 func (a *AgentAbsence) searchByAgent(ctx context.Context, node dbsql.Node, search *options.Search) ([]*model.AgentAbsences, error) {

@@ -42,6 +42,9 @@ func (a *Absence) MarshalProto() *pb.Absence {
 type AgentAbsences struct {
 	Agent   LookupItem `json:"agent" db:"agent,json"`
 	Absence []*Absence `json:"absence" db:"absence,json"`
+
+	// Total is the number of agents that match the search, on all pages.
+	Total int64 `json:"-" db:"total"`
 }
 
 func (a *AgentAbsences) MarshalProto() *pb.AgentAbsences {

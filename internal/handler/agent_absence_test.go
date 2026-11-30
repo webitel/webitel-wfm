@@ -1,13 +1,17 @@
 package handler
 
 import (
+	"context"
+	"slices"
 	"testing"
 	"time"
 
 	"buf.build/go/protovalidate"
+	"github.com/stretchr/testify/mock"
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
+	servicemocks "github.com/webitel/webitel-wfm/gen/go/mocks/internal_/service"
 	"github.com/webitel/webitel-wfm/internal/model"
 )
 
@@ -27,6 +31,42 @@ func TestAgentsAbsencesCoverTheRange(t *testing.T) {
 
 	if len(days) != 3 || days[0] != utcDay(2026, 11, 1) || days[2] != utcDay(2026, 11, 3) {
 		t.Errorf("days = %v, want 2026-11-01..2026-11-03 as UTC midnights", days)
+	}
+}
+
+// The filters go to the agents' search, the period to their absences, and the total comes back with the page.
+func TestSearchAgentsAbsencesRequest(t *testing.T) {
+	var (
+		agents *model.AgentSearch
+		search *model.SearchItem
+	)
+
+	svc := servicemocks.NewMockAgentAbsenceManager(t)
+	svc.EXPECT().SearchAgentsAbsences(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ *model.SignedInUser, a *model.AgentSearch, s *model.SearchItem) ([]*model.AgentAbsences, bool, error) {
+			agents, search = a, s
+
+			return []*model.AgentAbsences{{Agent: model.LookupItem{ID: 3}, Total: 12}}, true, nil
+		})
+
+	out, err := NewAgentAbsence(svc).SearchAgentsAbsences(searchCtx(), &pb.SearchAgentsAbsencesRequest{
+		Date:   &pb.DateRange{From: utcDay(2026, 11, 2), To: utcDay(2026, 11, 8)},
+		TeamId: []int64{1}, SupervisorId: []int64{2}, SkillId: []int64{3},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if out.GetTotal() != 12 || !out.GetNext() || len(out.GetItems()) != 1 {
+		t.Errorf("response = %v, want one agent of 12 and a next page", out)
+	}
+
+	if !slices.Equal(agents.TeamIDs, []int64{1}) || !slices.Equal(agents.SupervisorIDs, []int64{2}) || !slices.Equal(agents.SkillIDs, []int64{3}) {
+		t.Errorf("agents searched by %+v", agents)
+	}
+
+	if from, to := search.Date.From.Time.UnixMilli(), search.Date.To.Time.UnixMilli(); from != utcDay(2026, 11, 2) || to != utcDay(2026, 11, 8) {
+		t.Errorf("period %d..%d, want 2026-11-02..2026-11-08", from, to)
 	}
 }
 

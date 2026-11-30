@@ -717,7 +717,7 @@ func TestLookupReadsStayOnStandby(t *testing.T) {
 
 	t.Run("agents absences", func(t *testing.T) {
 		assertStaysOnStandby[model.AgentAbsences](t, func(db dbsql.Store) error {
-			_, err := (&AgentAbsence{db: db}).SearchAgentsAbsences(ctx, newSearch(t))
+			_, err := (&AgentAbsence{db: db}).SearchAgentsAbsences(ctx, &model.SignedInUser{ID: 1, DomainID: 1}, []int64{7}, &model.SearchItem{Date: &model.FilterBetween{}})
 
 			return err
 		})

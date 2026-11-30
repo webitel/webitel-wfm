@@ -4,6 +4,7 @@ import (
 	"context"
 
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
+	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/service"
@@ -113,25 +114,29 @@ func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, req *pb.CreateA
 }
 
 func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, req *pb.SearchAgentsAbsencesRequest) (*pb.SearchAgentsAbsencesResponse, error) {
-	opts := []options.Option{
-		options.WithPagination(req.GetPage(), req.GetSize()),
-		options.WithSearch(req.GetQ()),
-		options.WithFields(req.GetFields()),
-		options.WithOrder(req.GetSort()),
-		// TODO: Add filters.
+	agents := &model.AgentSearch{SupervisorIDs: req.GetSupervisorId(), TeamIDs: req.GetTeamId(), SkillIDs: req.GetSkillId()}
+	search := &model.SearchItem{
+		Page:   req.GetPage(),
+		Size:   req.GetSize(),
+		Search: req.Q,
+		Sort:   req.Sort,
+		Date: &model.FilterBetween{
+			From: model.DayStart(model.DateFromMillis(req.GetDate().GetFrom())),
+			To:   model.DayStart(model.DateFromMillis(req.GetDate().GetTo())),
+		},
 	}
 
-	search, err := options.NewSearch(ctx, opts...)
+	out, next, err := a.service.SearchAgentsAbsences(ctx, grpccontext.FromContext(ctx).SignedInUser, agents, search)
 	if err != nil {
 		return nil, err
 	}
 
-	out, next, err := a.service.SearchAgentsAbsences(ctx, search)
-	if err != nil {
-		return nil, err
+	var total int64
+	if len(out) > 0 {
+		total = out[0].Total
 	}
 
-	return &pb.SearchAgentsAbsencesResponse{Items: marshalAgentsAbsences(out), Next: next}, nil
+	return &pb.SearchAgentsAbsencesResponse{Items: marshalAgentsAbsences(out), Next: next, Total: total}, nil
 }
 
 func unmarshalAbsenceProto(in *pb.Absence) *model.Absence {
