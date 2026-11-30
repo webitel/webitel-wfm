@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -499,5 +500,116 @@ func TestJobExecutorStopsTickingForAHungHandlerOnPostgres(t *testing.T) {
 
 	if r := rowOf(t, conn, id); *r.code != "service.job.timeout" {
 		t.Errorf("code %s, want service.job.timeout", *r.code)
+	}
+}
+
+type daily struct {
+	jobHandler
+
+	at time.Duration
+}
+
+func (d daily) DailyAt() time.Duration { return d.at }
+
+// countingEnqueue is a job store that counts the runs put in the queue.
+type countingEnqueue struct {
+	*storage.Job
+
+	calls atomic.Int64
+}
+
+func (c *countingEnqueue) Enqueue(ctx context.Context, job *model.Job) (*model.Job, error) {
+	c.calls.Add(1)
+
+	return c.Job.Enqueue(ctx, job)
+}
+
+func TestJobExecutorQueuesDailyJobsOnPostgres(t *testing.T) {
+	jobs, conn := newJobs(t)
+	counted := &countingEnqueue{Job: jobs}
+
+	e := newExecutor(counted,
+		daily{completing(jobs, func(context.Context, *model.Job) error { return nil }), time.Hour},
+		jobHandler{kind: model.JobKindPlanning, run: func(context.Context, *model.Job) error { return nil }},
+	)
+
+	var clock atomic.Pointer[time.Time]
+
+	e.now = func() time.Time { return *clock.Load() }
+	set := func(s string) {
+		now, err := time.Parse("2006-01-02 15:04", s)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		local := now.In(time.FixedZone("UTC-5", -5*60*60))
+		clock.Store(&local)
+	}
+
+	runs := func() []string {
+		rows, err := conn.Query(context.Background(), `SELECT coalesce(to_char(scheduled_for AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), kind) || ' ' || state FROM wfm.job ORDER BY id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return out
+	}
+
+	set("2026-11-17 00:30")
+
+	stop, ticks := start(t, e)
+
+	for _, step := range []struct {
+		name, now string
+		want      []string
+	}{
+		{name: "before today's run, yesterday's", now: "2026-11-17 00:30", want: []string{"2026-11-16 01:00 done"}},
+		{name: "the same run once", now: "2026-11-17 00:59", want: []string{"2026-11-16 01:00 done"}},
+		{name: "today's run on time", now: "2026-11-17 01:00", want: []string{"2026-11-16 01:00 done", "2026-11-17 01:00 done"}},
+		{name: "two days missed, one run", now: "2026-11-19 03:00", want: []string{"2026-11-16 01:00 done", "2026-11-17 01:00 done", "2026-11-19 01:00 done"}},
+	} {
+		set(step.now)
+
+		turns := ticks.Load()
+
+		eventually(t, step.name, func() bool { return ticks.Load() > turns+3 && slices.Equal(runs(), step.want) })
+	}
+
+	stop()
+
+	stop, ticks = start(t, e)
+	eventually(t, "a few turns of a new leader", func() bool { return ticks.Load() > 3 })
+	stop()
+
+	if got := runs(); len(got) != 3 {
+		t.Errorf("runs after the next term: %v", got)
+	}
+
+	if n := counted.calls.Load(); n != 4 {
+		t.Errorf("queued %d times, want once per run and once in the next term", n)
+	}
+}
+
+// failingEnqueue is a job store that cannot queue.
+type failingEnqueue struct{ *storage.Job }
+
+func (failingEnqueue) Enqueue(context.Context, *model.Job) (*model.Job, error) {
+	return nil, errors.New("connection refused")
+}
+
+func TestJobExecutorReturnsAQueueingErrorOnPostgres(t *testing.T) {
+	jobs, _ := newJobs(t)
+	e := newExecutor(failingEnqueue{jobs}, daily{completing(jobs, func(context.Context, *model.Job) error { return nil }), time.Hour})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if err := e.Run(ctx, func() {}); err == nil || !strings.Contains(err.Error(), "connection refused") {
+		t.Errorf("Run = %v, want the queueing error", err)
 	}
 }
