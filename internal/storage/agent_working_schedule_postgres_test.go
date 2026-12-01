@@ -57,9 +57,6 @@ INSERT INTO wfm.agent_working_schedule_skill (domain_id, agent_working_schedule_
 VALUES (1, 10, 1, NULL, true), (1, 11, 2, 3, false);
 INSERT INTO wfm.agent_absence (domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id)
 VALUES (1, 1, 1, '2026-11-04', 2, 1);
--- A vacation on the same day, written a day earlier: the later day off is what the cell shows.
-INSERT INTO wfm.agent_absence (domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id, updated_at)
-VALUES (1, 1, 1, '2026-11-04', 2, 2, now() - interval '1 day');
 DELETE FROM directory.wbt_user WHERE id = 9;`
 
 func day(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }

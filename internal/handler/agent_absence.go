@@ -6,7 +6,6 @@ import (
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
 	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
 	"github.com/webitel/webitel-wfm/internal/model"
-	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/service"
 )
 
@@ -23,26 +22,16 @@ func NewAgentAbsence(service service.AgentAbsenceManager) *AgentAbsence {
 }
 
 func (a *AgentAbsence) CreateAgentAbsence(ctx context.Context, req *pb.CreateAgentAbsenceRequest) (*pb.CreateAgentAbsenceResponse, error) {
-	read, err := options.NewRead(ctx, options.WithDerivedID("agent", req.GetAgentId()))
+	out, deleted, err := a.service.CreateAgentAbsence(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentId(), unmarshalAbsenceProto(req.GetItem()), req.GetDeleteShifts())
 	if err != nil {
 		return nil, err
 	}
 
-	out, err := a.service.CreateAgentAbsence(ctx, read, unmarshalAbsenceProto(req.GetItem()))
-	if err != nil {
-		return nil, err
-	}
-
-	return &pb.CreateAgentAbsenceResponse{Item: out.MarshalProto()}, nil
+	return &pb.CreateAgentAbsenceResponse{Item: out.MarshalProto(), DeletedShifts: marshalDeletedShifts(deleted)}, nil
 }
 
 func (a *AgentAbsence) ReadAgentAbsence(ctx context.Context, req *pb.ReadAgentAbsenceRequest) (*pb.ReadAgentAbsenceResponse, error) {
-	read, err := options.NewRead(ctx, options.WithID(req.GetId()), options.WithDerivedID("agent", req.GetAgentId()))
-	if err != nil {
-		return nil, err
-	}
-
-	out, err := a.service.ReadAgentAbsence(ctx, read)
+	out, err := a.service.ReadAgentAbsence(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentId(), req.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -51,20 +40,9 @@ func (a *AgentAbsence) ReadAgentAbsence(ctx context.Context, req *pb.ReadAgentAb
 }
 
 func (a *AgentAbsence) SearchAgentAbsence(ctx context.Context, req *pb.SearchAgentAbsenceRequest) (*pb.SearchAgentAbsenceResponse, error) {
-	opts := []options.Option{
-		options.WithDerivedID("agent", req.GetAgentId()),
-		options.WithPagination(req.GetPage(), req.GetSize()),
-		options.WithFields(req.GetFields()),
-		options.WithOrder(req.GetSort()),
-		// TODO: Add filters.
-	}
+	search := &model.SearchItem{Page: req.GetPage(), Size: req.GetSize(), Sort: req.Sort}
 
-	search, err := options.NewSearch(ctx, opts...)
-	if err != nil {
-		return nil, err
-	}
-
-	out, err := a.service.SearchAgentAbsence(ctx, search)
+	out, err := a.service.SearchAgentAbsence(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentId(), search)
 	if err != nil {
 		return nil, err
 	}
@@ -73,12 +51,7 @@ func (a *AgentAbsence) SearchAgentAbsence(ctx context.Context, req *pb.SearchAge
 }
 
 func (a *AgentAbsence) UpdateAgentAbsence(ctx context.Context, req *pb.UpdateAgentAbsenceRequest) (*pb.UpdateAgentAbsenceResponse, error) {
-	read, err := options.NewRead(ctx, options.WithID(req.GetItem().GetId()), options.WithDerivedID("agent", req.GetAgentId()))
-	if err != nil {
-		return nil, err
-	}
-
-	out, err := a.service.UpdateAgentAbsence(ctx, read, unmarshalAbsenceProto(req.GetItem()))
+	out, err := a.service.UpdateAgentAbsence(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentId(), unmarshalAbsenceProto(req.GetItem()))
 	if err != nil {
 		return nil, err
 	}
@@ -87,12 +60,7 @@ func (a *AgentAbsence) UpdateAgentAbsence(ctx context.Context, req *pb.UpdateAge
 }
 
 func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, req *pb.DeleteAgentAbsenceRequest) (*pb.DeleteAgentAbsenceResponse, error) {
-	read, err := options.NewRead(ctx, options.WithID(req.GetId()), options.WithDerivedID("agent", req.GetAgentId()))
-	if err != nil {
-		return nil, err
-	}
-
-	if err := a.service.DeleteAgentAbsence(ctx, read); err != nil {
+	if err := a.service.DeleteAgentAbsence(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentId(), req.GetId()); err != nil {
 		return nil, err
 	}
 
@@ -100,17 +68,12 @@ func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, req *pb.DeleteAge
 }
 
 func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, req *pb.CreateAgentsAbsencesRequest) (*pb.CreateAgentsAbsencesResponse, error) {
-	search, err := options.NewSearch(ctx)
+	out, deleted, err := a.service.CreateAgentsAbsences(ctx, grpccontext.FromContext(ctx).SignedInUser, req.GetAgentIds(), unmarshalAbsenceRanges(req.GetItems()), req.GetDeleteShifts())
 	if err != nil {
 		return nil, err
 	}
 
-	out, err := a.service.CreateAgentsAbsences(ctx, search, unmarshalAgentsAbsencesBulk(req.GetAgentIds(), req.GetItems()))
-	if err != nil {
-		return nil, err
-	}
-
-	return &pb.CreateAgentsAbsencesResponse{Items: marshalAgentsAbsences(out)}, nil
+	return &pb.CreateAgentsAbsencesResponse{Items: marshalAgentsAbsences(out), DeletedShifts: marshalDeletedShifts(deleted)}, nil
 }
 
 func (a *AgentAbsence) SearchAgentsAbsences(ctx context.Context, req *pb.SearchAgentsAbsencesRequest) (*pb.SearchAgentsAbsencesResponse, error) {
@@ -149,29 +112,29 @@ func unmarshalAbsenceProto(in *pb.Absence) *model.Absence {
 	}
 }
 
-func unmarshalAgentsAbsencesBulk(agentIDs []int64, in []*pb.CreateAgentsAbsencesRequestAbsentType) []*model.AgentAbsences {
-	absences := make([]*model.Absence, 0, len(in))
-	for _, absence := range in {
-		start := model.DateFromMillis(absence.GetDateFrom())
-
-		end := model.DateFromMillis(absence.GetDateTo())
-		for d := start; !d.Time.After(end.Time); d.Time = d.Time.AddDate(0, 0, 1) {
-			item := &model.Absence{
-				AbsentAt:    d,
-				AbsenceType: model.AgentAbsenceType(absence.GetTypeId()),
-			}
-
-			absences = append(absences, item)
-		}
+func unmarshalAbsenceRanges(in []*pb.CreateAgentsAbsencesRequestAbsentType) []*model.AbsenceRange {
+	out := make([]*model.AbsenceRange, 0, len(in))
+	for _, r := range in {
+		out = append(out, &model.AbsenceRange{
+			From:        model.DateFromMillis(r.GetDateFrom()).Time,
+			To:          model.DateFromMillis(r.GetDateTo()).Time,
+			AbsenceType: model.AgentAbsenceType(r.GetTypeId()),
+		})
 	}
 
-	out := make([]*model.AgentAbsences, 0, len(agentIDs))
-	for _, id := range agentIDs {
-		out = append(out, &model.AgentAbsences{
-			Agent: model.LookupItem{
-				ID: id,
-			},
-			Absence: absences,
+	return out
+}
+
+func marshalDeletedShifts(in []model.Violation) []*pb.DeletedShift {
+	out := make([]*pb.DeletedShift, 0, len(in))
+	for _, s := range in {
+		out = append(out, &pb.DeletedShift{
+			Id:       s.ShiftID,
+			Agent:    &pb.LookupEntity{Id: s.AgentID},
+			Schedule: s.Schedule.MarshalProto(),
+			Date:     model.DateMillis(s.Date),
+			StartAt:  s.StartAt.UnixMilli(),
+			EndAt:    s.EndAt.UnixMilli(),
 		})
 	}
 

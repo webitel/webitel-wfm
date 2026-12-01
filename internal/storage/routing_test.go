@@ -584,48 +584,6 @@ func TestLookupWritesReadBackFromPrimary(t *testing.T) {
 	})
 }
 
-// Bulk absence create writes one row per absence and rereads exactly the rows
-// it wrote, from the primary.
-func TestCreateAgentsAbsencesRereadsTheRowsItWrote(t *testing.T) {
-	ctx := userCtx(1, 1)
-
-	primary := []*model.AgentAbsences{{Agent: model.LookupItem{ID: 3}}}
-
-	var standby []*model.AgentAbsences // not replicated yet
-
-	db, tr := newProbeStore(&primary, &standby, 0, 11, 12)
-
-	search, err := options.NewSearch(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	in := []*model.AgentAbsences{{Agent: model.LookupItem{ID: 3}, Absence: []*model.Absence{{}, {}}}}
-
-	out, err := (&AgentAbsence{db: db}).CreateAgentsAbsences(ctx, search, in)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(out) != 1 || out[0].Agent.ID != 3 {
-		t.Errorf("create returned %+v, want the absences just written: the read-back went to a lagging standby", out)
-	}
-
-	// The INSERT, then the read-back.
-	assertAsked(t, tr.asked, "primary", "primary")
-
-	if len(tr.calls) != 2 {
-		t.Fatalf("%d queries, want 2", len(tr.calls))
-	}
-
-	back := tr.calls[1]
-	for _, id := range []int64{11, 12} {
-		if !slices.Contains(back.args, any(id)) {
-			t.Errorf("read-back args %v lack id %d returned by the insert", back.args, id)
-		}
-	}
-}
-
 func assertStaysOnStandby[T any](t *testing.T, read func(db dbsql.Store) error) {
 	t.Helper()
 

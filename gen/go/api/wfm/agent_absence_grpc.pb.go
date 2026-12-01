@@ -45,7 +45,7 @@ type AgentAbsenceServiceClient interface {
 	CreateAgentAbsence(ctx context.Context, in *CreateAgentAbsenceRequest, opts ...grpc.CallOption) (*CreateAgentAbsenceResponse, error)
 	// Reads one absence per agent by its id.
 	ReadAgentAbsence(ctx context.Context, in *ReadAgentAbsenceRequest, opts ...grpc.CallOption) (*ReadAgentAbsenceResponse, error)
-	// Searches agent absences by filters.
+	// The agent's absences a page at a time, by date; sort -absent_at gives the latest first.
 	SearchAgentAbsence(ctx context.Context, in *SearchAgentAbsenceRequest, opts ...grpc.CallOption) (*SearchAgentAbsenceResponse, error)
 	// Updates an absence by its id, with the result of CreateAgentAbsence. On a day with shifts it
 	// refuses with storage.absence.shifts_to_delete and has no confirmation.
@@ -160,7 +160,7 @@ type AgentAbsenceServiceServer interface {
 	CreateAgentAbsence(context.Context, *CreateAgentAbsenceRequest) (*CreateAgentAbsenceResponse, error)
 	// Reads one absence per agent by its id.
 	ReadAgentAbsence(context.Context, *ReadAgentAbsenceRequest) (*ReadAgentAbsenceResponse, error)
-	// Searches agent absences by filters.
+	// The agent's absences a page at a time, by date; sort -absent_at gives the latest first.
 	SearchAgentAbsence(context.Context, *SearchAgentAbsenceRequest) (*SearchAgentAbsenceResponse, error)
 	// Updates an absence by its id, with the result of CreateAgentAbsence. On a day with shifts it
 	// refuses with storage.absence.shifts_to_delete and has no confirmation.

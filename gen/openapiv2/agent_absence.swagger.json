@@ -161,7 +161,7 @@
     },
     "/wfm/agents/{agentId}/absences": {
       "get": {
-        "summary": "Searches agent absences by filters.",
+        "summary": "The agent's absences a page at a time, by date; sort -absent_at gives the latest first.",
         "operationId": "AgentAbsenceService_SearchAgentAbsence",
         "responses": {
           "200": {
@@ -204,26 +204,6 @@
             "in": "query",
             "required": false,
             "type": "string"
-          },
-          {
-            "name": "fields",
-            "in": "query",
-            "required": false,
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi"
-          },
-          {
-            "name": "filters",
-            "in": "query",
-            "required": false,
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "collectionFormat": "multi"
           }
         ],
         "tags": [

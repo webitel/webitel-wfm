@@ -380,8 +380,6 @@ type SearchAgentAbsenceRequest struct {
 	Page          *int32                 `protobuf:"varint,2,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	Size          *int32                 `protobuf:"varint,3,opt,name=size,proto3,oneof" json:"size,omitempty"`
 	Sort          *string                `protobuf:"bytes,4,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
-	Fields        []string               `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
-	Filters       []string               `protobuf:"bytes,6,rep,name=filters,proto3" json:"filters,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -442,20 +440,6 @@ func (x *SearchAgentAbsenceRequest) GetSort() string {
 		return *x.Sort
 	}
 	return ""
-}
-
-func (x *SearchAgentAbsenceRequest) GetFields() []string {
-	if x != nil {
-		return x.Fields
-	}
-	return nil
-}
-
-func (x *SearchAgentAbsenceRequest) GetFilters() []string {
-	if x != nil {
-		return x.Filters
-	}
-	return nil
 }
 
 type SearchAgentAbsenceResponse struct {
@@ -1218,14 +1202,12 @@ const file_agent_absence_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\x03R\aagentId\"<\n" +
 	"\x18ReadAgentAbsenceResponse\x12 \n" +
-	"\x04item\x18\x01 \x01(\v2\f.wfm.AbsenceR\x04item\"\xce\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\f.wfm.AbsenceR\x04item\"\x9c\x01\n" +
 	"\x19SearchAgentAbsenceRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\x03R\aagentId\x12\x17\n" +
 	"\x04page\x18\x02 \x01(\x05H\x00R\x04page\x88\x01\x01\x12\x17\n" +
 	"\x04size\x18\x03 \x01(\x05H\x01R\x04size\x88\x01\x01\x12\x17\n" +
-	"\x04sort\x18\x04 \x01(\tH\x02R\x04sort\x88\x01\x01\x12\x16\n" +
-	"\x06fields\x18\x05 \x03(\tR\x06fields\x12\x18\n" +
-	"\afilters\x18\x06 \x03(\tR\afiltersB\a\n" +
+	"\x04sort\x18\x04 \x01(\tH\x02R\x04sort\x88\x01\x01B\a\n" +
 	"\x05_pageB\a\n" +
 	"\x05_sizeB\a\n" +
 	"\x05_sort\"@\n" +
