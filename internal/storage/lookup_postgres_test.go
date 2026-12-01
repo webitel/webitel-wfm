@@ -68,3 +68,34 @@ VALUES (1, 1, 1, 1, NULL),
 		t.Errorf("pause template causes %v, want %v", causes, want)
 	}
 }
+
+func TestUpdateAgentWorkingConditionsAgainOnPostgres(t *testing.T) {
+	db, _ := newPostgres(t, shiftSeed+`
+INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VALUES (1, 1, 1, 1, 'pauses');
+INSERT INTO wfm.working_condition (id, domain_id, created_by, updated_by, name, pause_template_id)
+VALUES (1, 1, 1, 1, 'first', 1), (2, 1, 1, 1, 'second', 1);`)
+	ctx := userCtx(1, 1)
+
+	for i, tc := range []struct {
+		in   *model.AgentWorkingConditions
+		want string
+	}{
+		{&model.AgentWorkingConditions{WorkingCondition: model.LookupItem{ID: 1}}, "first, none"},
+		{&model.AgentWorkingConditions{WorkingCondition: model.LookupItem{ID: 2}, PauseTemplate: &model.LookupItem{ID: 1}}, "second, pauses"},
+		{&model.AgentWorkingConditions{WorkingCondition: model.LookupItem{ID: 1}}, "first, none"},
+	} {
+		awc, err := NewAgentWorkingConditions(db).UpdateAgentWorkingConditions(ctx, readOf(t, ctx, 1), tc.in)
+		if err != nil {
+			t.Fatalf("save %d: %v", i+1, err)
+		}
+
+		got := *awc.WorkingCondition.Name + ", none"
+		if awc.PauseTemplate != nil {
+			got = *awc.WorkingCondition.Name + ", " + *awc.PauseTemplate.Name
+		}
+
+		if got != tc.want {
+			t.Errorf("save %d: %s, want %s", i+1, got, tc.want)
+		}
+	}
+}

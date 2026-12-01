@@ -120,7 +120,9 @@ func (a *AgentWorkingConditions) UpdateAgentWorkingConditions(ctx context.Contex
 		},
 	}
 
-	sql, args := b.Insert(b.AgentWorkingConditionTable.Name(), columns).Build()
+	// The first update creates the row.
+	sql, args := b.Insert(b.AgentWorkingConditionTable.Name(), columns).SQL(`ON CONFLICT (domain_id, agent_id) DO UPDATE
+SET working_condition_id = EXCLUDED.working_condition_id, pause_template_id = EXCLUDED.pause_template_id, updated_by = EXCLUDED.updated_by`).Build()
 	if err := a.db.Primary().Exec(ctx, sql, args...); err != nil {
 		return nil, err
 	}
