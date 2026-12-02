@@ -108,7 +108,7 @@ func registerService(lc fx.Lifecycle, cfg *config.Config, log *slog.Logger, dp d
 	})
 }
 
-func ProvideLeaderElector(cfg *config.Config, log *slog.Logger) (consul.LeadershipElector, error) {
+func ProvideLeaderElector(cfg *config.Config, log *slog.Logger) (*consul.LeaderElector, error) {
 	election := cfg.LeaderElection
 
 	return consul.NewLeaderElector(cfg.Consul.Addr, model.ServiceName, cfg.Service.NodeID, log,
@@ -120,7 +120,8 @@ func ProvideLeaderElector(cfg *config.Config, log *slog.Logger) (consul.Leadersh
 	)
 }
 
-func startLeader(h *health.Registry, r *leader.Runner) {
+func startLeader(h *health.Registry, r *leader.Runner, e *consul.LeaderElector) {
+	h.Liveness("leader-election", e.HealthCheck)
 	h.Liveness("leader-runner", r.HealthCheck)
 }
 
