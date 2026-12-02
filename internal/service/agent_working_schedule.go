@@ -21,7 +21,7 @@ var (
 	ErrRequestTooLarge                = errors.InvalidArgument("invalid input: the request is too large", errors.WithID("service.request.too_large"))
 )
 
-// maxAgentDays sizes a template write for a team of 200 agents over a month; maxTemplateRows
+// maxAgentDays sizes a write for a team of 200 agents over a month; maxTemplateRows
 // bounds what it writes at up to eight shifts and pauses a day each.
 const (
 	maxAgentDays    = 200 * 31

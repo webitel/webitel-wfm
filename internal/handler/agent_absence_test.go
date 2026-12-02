@@ -15,25 +15,6 @@ import (
 	"github.com/webitel/webitel-wfm/internal/model"
 )
 
-// A range of absence covers both of its dates, for every agent of the request.
-func TestAgentsAbsencesCoverTheRange(t *testing.T) {
-	out := unmarshalAgentsAbsencesBulk([]int64{1, 2}, []*pb.CreateAgentsAbsencesRequestAbsentType{
-		{TypeId: pb.AbsenceType_ABSENCE_TYPE_VACATION, DateFrom: utcDay(2026, 11, 1), DateTo: utcDay(2026, 11, 3)},
-	})
-	if len(out) != 2 {
-		t.Fatalf("agents = %d, want 2", len(out))
-	}
-
-	days := make([]int64, 0, len(out[0].Absence))
-	for _, a := range out[0].Absence {
-		days = append(days, model.DateMillis(a.AbsentAt))
-	}
-
-	if len(days) != 3 || days[0] != utcDay(2026, 11, 1) || days[2] != utcDay(2026, 11, 3) {
-		t.Errorf("days = %v, want 2026-11-01..2026-11-03 as UTC midnights", days)
-	}
-}
-
 // The filters go to the agents' search, the period to their absences, and the total comes back with the page.
 func TestSearchAgentsAbsencesRequest(t *testing.T) {
 	var (

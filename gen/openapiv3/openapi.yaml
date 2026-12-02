@@ -305,7 +305,7 @@ paths:
         get:
             tags:
                 - AgentAbsenceService
-            description: Searches agent absences by filters.
+            description: The agent's absences a page at a time, by date; sort -absent_at gives the latest first.
             operationId: AgentAbsenceService_SearchAgentAbsence
             parameters:
                 - name: agentId
@@ -327,18 +327,6 @@ paths:
                   in: query
                   schema:
                     type: string
-                - name: fields
-                  in: query
-                  schema:
-                    type: array
-                    items:
-                        type: string
-                - name: filters
-                  in: query
-                  schema:
-                    type: array
-                    items:
-                        type: string
             responses:
                 "200":
                     description: OK

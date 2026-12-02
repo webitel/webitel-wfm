@@ -1,6 +1,8 @@
 package model
 
 import (
+	"time"
+
 	"github.com/jackc/pgx/v5/pgtype"
 
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
@@ -24,6 +26,12 @@ type Absence struct {
 
 	AbsentAt    pgtype.Date      `json:"absent_at" db:"absent_at,json"`
 	AbsenceType AgentAbsenceType `json:"absence_type_id" db:"absence_type_id"`
+}
+
+// AbsenceRange is an absence over the dates From to To, at 00:00 UTC and both included.
+type AbsenceRange struct {
+	From, To    time.Time
+	AbsenceType AgentAbsenceType
 }
 
 func (a *Absence) MarshalProto() *pb.Absence {

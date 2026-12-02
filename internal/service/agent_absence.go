@@ -2,22 +2,28 @@ package service
 
 import (
 	"context"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/infra/webitel/engine"
 	"github.com/webitel/webitel-wfm/infra/webitel/logger"
 	"github.com/webitel/webitel-wfm/internal/model"
-	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/storage"
+	"github.com/webitel/webitel-wfm/pkg/compare"
 )
 
 type AgentAbsenceManager interface {
-	CreateAgentAbsence(ctx context.Context, read *options.Read, in *model.Absence) (*model.Absence, error)
-	ReadAgentAbsence(ctx context.Context, read *options.Read) (*model.Absence, error)
-	SearchAgentAbsence(ctx context.Context, search *options.Search) ([]*model.Absence, error)
-	UpdateAgentAbsence(ctx context.Context, read *options.Read, in *model.Absence) (*model.Absence, error)
-	DeleteAgentAbsence(ctx context.Context, read *options.Read) error
+	CreateAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, in *model.Absence, deleteShifts bool) (*model.Absence, []model.Violation, error)
+	ReadAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) (*model.Absence, error)
+	SearchAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, search *model.SearchItem) ([]*model.Absence, error)
+	UpdateAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, in *model.Absence) (*model.Absence, error)
+	DeleteAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) error
 
-	CreateAgentsAbsences(ctx context.Context, search *options.Search, in []*model.AgentAbsences) ([]*model.AgentAbsences, error)
+	CreateAgentsAbsences(ctx context.Context, user *model.SignedInUser, agentIDs []int64, ranges []*model.AbsenceRange, deleteShifts bool) ([]*model.AgentAbsences, []model.Violation, error)
 	SearchAgentsAbsences(ctx context.Context, user *model.SignedInUser, agents *model.AgentSearch, search *model.SearchItem) ([]*model.AgentAbsences, bool, error)
 }
 
@@ -35,48 +41,110 @@ func NewAgentAbsence(storage storage.AgentAbsenceManager, audit *logger.Audit, e
 	}
 }
 
-func (a *AgentAbsence) CreateAgentAbsence(ctx context.Context, read *options.Read, in *model.Absence) (*model.Absence, error) {
-	id, err := a.storage.CreateAgentAbsence(ctx, read, in)
+// checkAgents refuses unless engine gives the user every one of the sorted, distinct agents.
+func (a *AgentAbsence) checkAgents(ctx context.Context, agentIDs []int64) error {
+	agents, err := a.engine.AgentService().Agents(ctx, &model.AgentSearch{IDs: agentIDs})
 	if err != nil {
-		return nil, err
-	}
-
-	read.WithID(id)
-
-	return a.ReadAgentAbsence(ctx, read)
-}
-
-func (a *AgentAbsence) ReadAgentAbsence(ctx context.Context, read *options.Read) (*model.Absence, error) {
-	return a.storage.ReadAgentAbsence(ctx, read)
-}
-
-func (a *AgentAbsence) SearchAgentAbsence(ctx context.Context, search *options.Search) ([]*model.Absence, error) {
-	return a.storage.SearchAgentAbsence(ctx, search)
-}
-
-func (a *AgentAbsence) UpdateAgentAbsence(ctx context.Context, read *options.Read, in *model.Absence) (*model.Absence, error) {
-	if err := a.storage.UpdateAgentAbsence(ctx, read, in); err != nil {
-		return nil, err
-	}
-
-	return a.ReadAgentAbsence(ctx, read)
-}
-
-func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, read *options.Read) error {
-	if err := a.storage.DeleteAgentAbsence(ctx, read); err != nil {
 		return err
+	}
+
+	if !compare.ElementsMatch(agents, agentIDs) {
+		return errors.Wrap(ErrAgentNotAllowed, errors.WithID("service.agent.access"), errors.WithValue("agents", agentIDs))
 	}
 
 	return nil
 }
 
-func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, search *options.Search, in []*model.AgentAbsences) ([]*model.AgentAbsences, error) {
-	out, err := a.storage.CreateAgentsAbsences(ctx, search, in)
+func (a *AgentAbsence) CreateAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, in *model.Absence, deleteShifts bool) (*model.Absence, []model.Violation, error) {
+	if err := a.checkAgents(ctx, []int64{agentID}); err != nil {
+		return nil, nil, err
+	}
+
+	return a.storage.CreateAgentAbsence(ctx, user, agentID, in, deleteShifts)
+}
+
+func (a *AgentAbsence) ReadAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) (*model.Absence, error) {
+	if err := a.checkAgents(ctx, []int64{agentID}); err != nil {
+		return nil, err
+	}
+
+	return a.storage.ReadAgentAbsence(ctx, user, agentID, id)
+}
+
+func (a *AgentAbsence) SearchAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, search *model.SearchItem) ([]*model.Absence, error) {
+	if err := a.checkAgents(ctx, []int64{agentID}); err != nil {
+		return nil, err
+	}
+
+	out, err := a.storage.SearchAgentAbsence(ctx, user, agentID, search)
 	if err != nil {
 		return nil, err
 	}
 
+	_, out = model.ListResult(search.Limit(), out)
+
 	return out, nil
+}
+
+func (a *AgentAbsence) UpdateAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID int64, in *model.Absence) (*model.Absence, error) {
+	if err := a.checkAgents(ctx, []int64{agentID}); err != nil {
+		return nil, err
+	}
+
+	return a.storage.UpdateAgentAbsence(ctx, user, agentID, in)
+}
+
+func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) error {
+	if err := a.checkAgents(ctx, []int64{agentID}); err != nil {
+		return err
+	}
+
+	return a.storage.DeleteAgentAbsence(ctx, user, agentID, id)
+}
+
+// CreateAgentsAbsences sets the ranges for every agent, up to a team of 200 agents over a month.
+func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, user *model.SignedInUser, agentIDs []int64, ranges []*model.AbsenceRange, deleteShifts bool) ([]*model.AgentAbsences, []model.Violation, error) {
+	agentIDs = slices.Compact(slices.Sorted(slices.Values(agentIDs)))
+
+	// Counted before the ranges are expanded, so a huge one is refused without allocating it.
+	days := 0
+	for _, r := range ranges {
+		days += int(r.To.Sub(r.From).Hours()/24) + 1
+	}
+
+	if len(agentIDs)*days > maxAgentDays {
+		return nil, nil, errors.Wrap(ErrRequestTooLarge, errors.WithValue("agent_days", len(agentIDs)*days), errors.WithValue("limit", maxAgentDays))
+	}
+
+	if err := a.checkAgents(ctx, agentIDs); err != nil {
+		return nil, nil, err
+	}
+
+	return a.storage.CreateAgentsAbsences(ctx, user, agentIDs, absenceDays(ranges, days), deleteShifts)
+}
+
+// absenceDays expands the ranges into days, a later range winning a day two of them share.
+func absenceDays(ranges []*model.AbsenceRange, n int) []*model.Absence {
+	var (
+		out = make([]*model.Absence, 0, n)
+		at  = make(map[time.Time]int, n)
+	)
+
+	for _, r := range ranges {
+		for day := r.From; !day.After(r.To); day = day.AddDate(0, 0, 1) {
+			absence := &model.Absence{AbsentAt: pgtype.Date{Time: day, Valid: true}, AbsenceType: r.AbsenceType}
+			if i, ok := at[day]; ok {
+				out[i] = absence
+
+				continue
+			}
+
+			at[day] = len(out)
+			out = append(out, absence)
+		}
+	}
+
+	return out
 }
 
 // SearchAgentsAbsences lists the agents engine gives the user, with or without absences.
