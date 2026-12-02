@@ -198,7 +198,6 @@ func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.
 	return &pb.UpdateWorkingScheduleBlockOutsideActivityResponse{Item: out.MarshalProto()}, nil
 }
 
-// shortcut: fill_days_off is not read and filled_days stays 0, until unplanned days are filled.
 func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, req *pb.UpdateWorkingScheduleStateRequest) (*pb.UpdateWorkingScheduleStateResponse, error) {
 	ver, err := scheduleVersion(req.GetId(), req.GetEtag())
 	if err != nil {
@@ -210,12 +209,12 @@ func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, req *p
 		return nil, err
 	}
 
-	out, err := w.service.UpdateWorkingScheduleState(ctx, read, ver, model.WorkingScheduleState(req.GetState().Number()))
+	out, filled, err := w.service.UpdateWorkingScheduleState(ctx, read, ver, model.WorkingScheduleState(req.GetState().Number()), req.FillDaysOff)
 	if err != nil {
 		return nil, err
 	}
 
-	return &pb.UpdateWorkingScheduleStateResponse{Item: out.MarshalProto()}, nil
+	return &pb.UpdateWorkingScheduleStateResponse{Item: out.MarshalProto(), FilledDays: filled}, nil
 }
 
 // scheduleVersion is the version in the etag of schedule id; any other etag is a bad request, not a conflict.

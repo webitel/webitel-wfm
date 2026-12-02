@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -239,7 +240,7 @@ func TestUpdateWorkingScheduleStateOnPostgres(t *testing.T) {
 		{name: "activating in another domain", id: 5, ver: 1, state: model.WorkingScheduleStateActive, want: dbsql.ErrNoRows},
 		{name: "missing", id: 99, ver: 1, state: model.WorkingScheduleStateActive, want: dbsql.ErrNoRows},
 	} {
-		out, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, c.id), c.ver, c.state)
+		out, _, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, c.id), c.ver, c.state, new(false))
 		if !errors.Is(err, c.want) || c.want == nil && (out.State != c.state || out.Ver != c.ver+1) {
 			t.Errorf("%s: %+v, %v, want %v", c.name, out, err, c.want)
 		}
@@ -264,6 +265,74 @@ func TestUpdateWorkingScheduleStateOnPostgres(t *testing.T) {
 }
 
 // Schedule 2 is the team's active one for November; schedule 3 moved to a team of its own meets only agent 1's shifts there.
+func TestUnplannedDaysOnPostgres(t *testing.T) {
+	db, conn := newPostgres(t, shiftSeed)
+	ctx := userCtx(1, 1)
+	s := &WorkingSchedule{db: db}
+
+	// Schedule 3 over 10-13.11 with agents 1 and 3. Agent 1 works the 10th in active schedule 2 and the 12th here; a shift
+	// in archived schedule 4 on the 13th plans nothing. Agent 3 is absent on the 11th.
+	if _, err := conn.Exec(ctx, `UPDATE wfm.working_schedule SET start_date_at = '2026-11-10', end_date_at = '2026-11-13' WHERE id = 3;
+INSERT INTO wfm.agent_working_schedule (domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at)
+VALUES (1, 1, 5, '2026-11-13', '2026-11-13 09:00+02', '2026-11-13 17:00+02');
+INSERT INTO wfm.agent_absence (domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id)
+VALUES (1, 1, 1, '2026-11-11', 3, 2);`); err != nil {
+		t.Fatal(err)
+	}
+
+	unplanned := []string{"1 2026-11-11", "1 2026-11-13", "3 2026-11-10", "3 2026-11-12", "3 2026-11-13"}
+
+	daysOff := func(t *testing.T) []string {
+		t.Helper()
+
+		var rows []struct {
+			AgentID int64     `db:"agent_id"`
+			Date    time.Time `db:"absent_at"`
+		}
+
+		if err := db.Primary().Select(ctx, &rows, `SELECT agent_id, absent_at FROM wfm.agent_absence
+WHERE domain_id = 1 AND absence_type_id = $1 AND absent_at BETWEEN '2026-11-10' AND '2026-11-13' AND agent_id IN (1, 3)
+ORDER BY agent_id, absent_at`, model.AgentAbsenceTypeDayOff); err != nil {
+			t.Fatal(err)
+		}
+
+		out := make([]string, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, fmt.Sprintf("%d %s", r.AgentID, r.Date.Format(time.DateOnly)))
+		}
+
+		return out
+	}
+
+	_, _, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), 1, model.WorkingScheduleStatePending, nil)
+	if !errors.Is(err, ErrWorkingScheduleUnplannedDays) || errors.Value(err, "days") != len(unplanned) {
+		t.Fatalf("pending without an answer: %v, days %v, want %v with %d", err, errors.Value(err, "days"), ErrWorkingScheduleUnplannedDays, len(unplanned))
+	}
+
+	for _, c := range []struct {
+		name   string
+		ver    int32
+		state  model.WorkingScheduleState
+		fill   *bool
+		filled int32
+		off    []string
+	}{
+		{name: "pending, days left empty", ver: 1, state: model.WorkingScheduleStatePending, fill: new(false)},
+		{name: "a draft asks nothing", ver: 2, state: model.WorkingScheduleStateDraft},
+		{name: "pending, days filled", ver: 3, state: model.WorkingScheduleStatePending, fill: new(true), filled: int32(len(unplanned)), off: unplanned},
+		{name: "nothing left to fill", ver: 4, state: model.WorkingScheduleStatePending, off: unplanned},
+	} {
+		out, filled, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), c.ver, c.state, c.fill)
+		if err != nil || out.Ver != c.ver+1 || filled != c.filled {
+			t.Fatalf("%s: %+v, filled %d, %v, want ver %d, filled %d", c.name, out, filled, err, c.ver+1, c.filled)
+		}
+
+		if got := daysOff(t); !slices.Equal(got, c.off) {
+			t.Errorf("%s: days off %v, want %v", c.name, got, c.off)
+		}
+	}
+}
+
 func TestActivateWorkingScheduleRefusalsOnPostgres(t *testing.T) {
 	db, conn := newPostgres(t, shiftSeed+secondTeamSeed)
 	ctx := userCtx(1, 1)
@@ -276,7 +345,7 @@ UPDATE wfm.working_schedule SET start_date_at = '2026-10-15', end_date_at = '202
 		t.Fatal(err)
 	}
 
-	_, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 1), 1, model.WorkingScheduleStateActive)
+	_, _, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 1), 1, model.WorkingScheduleStateActive, new(false))
 	if teams := model.ViolationsOf(err); !errors.Is(err, ErrWorkingScheduleActivationRefused) || len(teams) != 2 {
 		t.Errorf("the team's other active schedules: %v %+v", err, teams)
 	} else {
@@ -305,7 +374,7 @@ UPDATE wfm.working_schedule SET start_date_at = '2026-10-15', end_date_at = '202
 			t.Fatal(err)
 		}
 
-		_, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 1), 1, model.WorkingScheduleStateActive)
+		_, _, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 1), 1, model.WorkingScheduleStateActive, new(false))
 		if errors.Is(err, ErrWorkingScheduleActivationRefused) != c.refused || !c.refused && err != nil {
 			t.Errorf("%s..%s: %v, refused %v", c.from, c.to, err, c.refused)
 		}
@@ -326,7 +395,7 @@ VALUES (1, 1, 4, '2026-11-10', '2026-11-10 18:00+02', '2026-11-10 20:00+02'),
 		t.Fatal(err)
 	}
 
-	_, err = s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), 1, model.WorkingScheduleStateActive)
+	_, _, err = s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), 1, model.WorkingScheduleStateActive, new(false))
 	if got, want := violationsOf(err), []string{
 		violation(1, "2026-11-10", ReasonShiftLockedDate),
 		violation(1, "2026-11-16", ReasonShiftOverlap),
@@ -354,7 +423,7 @@ VALUES (1, 1, 4, '2026-11-10', '2026-11-10 18:00+02', '2026-11-10 20:00+02'),
 		t.Fatal(err)
 	}
 
-	if out, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), 1, model.WorkingScheduleStateActive); err != nil || out.State != model.WorkingScheduleStateActive || out.Ver != 2 {
+	if out, _, err := s.UpdateWorkingScheduleState(ctx, readOf(t, ctx, 3), 1, model.WorkingScheduleStateActive, new(false)); err != nil || out.State != model.WorkingScheduleStateActive || out.Ver != 2 {
 		t.Errorf("nothing in the way: %+v, %v", out, err)
 	}
 }
@@ -381,7 +450,7 @@ func TestActivationWithAnAgentAddedMeanwhileOnPostgres(t *testing.T) {
 	read, done := readOf(t, ctx, 3), make(chan error, 1)
 
 	go func() {
-		_, err := s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive)
+		_, _, err := s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive, new(false))
 		done <- err
 	}()
 
@@ -430,7 +499,9 @@ VALUES (1, 1, 4, $1::date, $1::date + time '09:00', $1::date + time '17:00')`, d
 		read := readOf(t, ctx, 3)
 		shift := shiftAt(t, 1, date+" 18:00+02", date+" 20:00+02")
 
-		wg.Go(func() { _, activated = s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive) })
+		wg.Go(func() {
+			_, _, activated = s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive, new(false))
+		})
 		wg.Go(func() { _, written = shifts.CreateShifts(ctx, user, 2, []*model.Shift{shift}) })
 		wg.Wait()
 
@@ -465,7 +536,9 @@ func TestActivationsOfOneTeamSerializeOnPostgres(t *testing.T) {
 		for i, id := range []int64{1, 3} {
 			read := readOf(t, ctx, id)
 
-			wg.Go(func() { _, errs[i] = s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive) })
+			wg.Go(func() {
+				_, _, errs[i] = s.UpdateWorkingScheduleState(ctx, read, 1, model.WorkingScheduleStateActive, new(false))
+			})
 		}
 
 		wg.Wait()
