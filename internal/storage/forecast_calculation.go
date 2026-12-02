@@ -3,9 +3,15 @@ package storage
 import (
 	"context"
 	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
+	"github.com/webitel/webitel-wfm/config"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql/builder"
 	"github.com/webitel/webitel-wfm/internal/model"
@@ -15,9 +21,25 @@ import (
 const (
 	forecastCalculationTable = "wfm.forecast_calculation"
 	forecastCalculationView  = forecastCalculationTable + "_v"
+
+	// forecastSchema is the only schema a procedure resolves in; the contract admits only wfm.<name>.
+	forecastSchema = "wfm"
+
+	// forecastTimeoutMargin lets the database cancel the procedure first, so the connection stays usable.
+	forecastTimeoutMargin = 5 * time.Second
+
+	// maxForecastRows bounds a forecast; the row past it tells an overflow from an exact fit.
+	maxForecastRows = 10000
 )
 
-var ErrForecastProcedureNotFound = errors.NotFound("requested forecast calculation procedure does not exists", errors.WithID("storage.forecast_calculation.procedure"))
+var (
+	ErrForecastProcedureNotFound  = errors.NotFound("requested forecast calculation procedure does not exists", errors.WithID("storage.forecast_calculation.procedure"))
+	ErrForecastProcedureAmbiguous = errors.FailedPrecondition("several forecast calculation procedures have this name", errors.WithID("storage.forecast_calculation.procedure_ambiguous"))
+	ErrForecastTimeout            = errors.FailedPrecondition("forecast calculation procedure did not finish in time", errors.WithID("storage.forecast_calculation.timeout"))
+	ErrForecastReadOnly           = errors.FailedPrecondition("forecast calculation procedure may only read", errors.WithID("storage.forecast_calculation.read_only"))
+	ErrForecastTooManyRows        = errors.FailedPrecondition("forecast calculation procedure returned too many rows", errors.WithID("storage.forecast_calculation.too_many_rows"))
+	ErrForecastBusy               = errors.Unavailable("forecast database is busy", errors.WithID("storage.forecast_calculation.busy"))
+)
 
 type ForecastCalculationManager interface {
 	CreateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error)
@@ -32,17 +54,19 @@ type ForecastCalculationManager interface {
 type ForecastCalculation struct {
 	db         dbsql.Store
 	forecastDB dbsql.ForecastStore
+	timeout    time.Duration
 }
 
-func NewForecastCalculation(db dbsql.Store, forecastDB dbsql.ForecastStore) *ForecastCalculation {
+func NewForecastCalculation(db dbsql.Store, forecastDB dbsql.ForecastStore, cfg *config.Config) *ForecastCalculation {
 	return &ForecastCalculation{
 		db:         db,
 		forecastDB: forecastDB,
+		timeout:    cfg.Forecast.Timeout,
 	}
 }
 
 func (f *ForecastCalculation) CreateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error) {
-	if err := f.checkProcedure(ctx, in.Procedure); err != nil {
+	if _, err := checkProcedure(ctx, f.forecastDB.Primary(), in.Procedure); err != nil {
 		return nil, err
 	}
 
@@ -126,7 +150,7 @@ func (f *ForecastCalculation) search(ctx context.Context, node dbsql.Node, user 
 }
 
 func (f *ForecastCalculation) UpdateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error) {
-	if err := f.checkProcedure(ctx, in.Procedure); err != nil {
+	if _, err := checkProcedure(ctx, f.forecastDB.Primary(), in.Procedure); err != nil {
 		return nil, err
 	}
 
@@ -181,38 +205,73 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 		return nil, err
 	}
 
-	if err := f.checkProcedure(ctx, item.Procedure); err != nil {
+	par, args := interpolateArguments(item.Args, teamID, forecast)
+
+	ctx, cancel := context.WithTimeout(ctx, f.timeout+forecastTimeoutMargin)
+	defer cancel()
+
+	var out []*model.ForecastCalculationResult
+
+	err = f.forecastDB.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+		// Per transaction, so a procedure cannot lift either for the next call; read only holds in SECURITY DEFINER too.
+		if err := tx.Primary().Exec(ctx, "SET TRANSACTION READ ONLY"); err != nil {
+			return err
+		}
+
+		if err := tx.Primary().Exec(ctx, "SELECT set_config('statement_timeout', $1, true)", strconv.FormatInt(f.timeout.Milliseconds(), 10)); err != nil {
+			return err
+		}
+
+		proc, err := checkProcedure(ctx, tx.Primary(), item.Procedure)
+		if err != nil {
+			return err
+		}
+
+		return tx.Primary().Select(ctx, &out, "SELECT * FROM "+proc+"("+par+") LIMIT "+strconv.Itoa(maxForecastRows+1), args...)
+	})
+
+	var pgErr *pgconn.PgError
+	switch {
+	case err == nil:
+	case errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ReadOnlySQLTransaction:
+		return nil, errors.Wrap(ErrForecastReadOnly, errors.WithCause(err))
+	case errors.As(err, &pgErr) && pgErr.Code == pgerrcode.QueryCanceled:
+		return nil, errors.Wrap(ErrForecastTimeout, errors.WithCause(err), errors.WithValue("timeout", f.timeout.String()))
+	// The database cancels a slow procedure first: this is a wait for a pool connection or a silent database.
+	case errors.Is(err, context.DeadlineExceeded):
+		return nil, errors.Wrap(ErrForecastBusy, errors.WithCause(err))
+	default:
 		return nil, err
 	}
 
-	par, args := interpolateArguments(item.Args, teamID, forecast)
-	sql := "SELECT * FROM " + item.Procedure + "(" + par + ")"
-
-	// The procedure is opaque to us and may write; a standby session is
-	// read-only. This replaces the old Alive(), which picked any healthy node.
-	var out []*model.ForecastCalculationResult
-	if err := f.forecastDB.Primary().Select(ctx, &out, sql, args...); err != nil {
-		return nil, err
+	if len(out) > maxForecastRows {
+		return nil, errors.Wrap(ErrForecastTooManyRows, errors.WithValue("limit", maxForecastRows))
 	}
 
 	return out, nil
 }
 
-func (f *ForecastCalculation) checkProcedure(ctx context.Context, proc string) error {
-	var exists *string
-	if err := f.db.Primary().Get(ctx, &exists, "SELECT to_regproc($1)", proc); err != nil {
-		return err
+// checkProcedure resolves proc in forecastSchema on db and returns the name as the server quotes it, so the text an
+// admin typed never reaches SQL.
+func checkProcedure(ctx context.Context, db dbsql.Node, proc string) (string, error) {
+	var names []string
+	if name, ok := strings.CutPrefix(proc, forecastSchema+"."); ok {
+		if err := db.Select(ctx, &names, "SELECT format('%I.%I', n.nspname, p.proname) FROM pg_proc p "+
+			"JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.proname = $2", forecastSchema, name); err != nil {
+			return "", err
+		}
 	}
 
-	// to_regproc will return NULL rather than throwing an error if the name is not found or is ambiguous,
-	// so we need to check this and return error if received NULL
-	if exists == nil {
-		return errors.Wrap(ErrForecastProcedureNotFound, errors.WithCause(dbsql.ErrNoRows),
+	switch len(names) {
+	case 1:
+		return names[0], nil
+	case 0:
+		return "", errors.Wrap(ErrForecastProcedureNotFound, errors.WithCause(dbsql.ErrNoRows),
 			errors.WithValue("procedure", proc),
 		)
+	default:
+		return "", errors.Wrap(ErrForecastProcedureAmbiguous, errors.WithValue("procedure", proc))
 	}
-
-	return nil
 }
 
 // interpolateArguments generates SQL parameters list ($1, $2, ...)

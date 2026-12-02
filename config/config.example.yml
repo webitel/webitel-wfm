@@ -20,6 +20,10 @@ postgres:
 # Optional; falls back to postgres.dsn.
 forecast:
   dsn: ""
+  # Also caps how many forecast procedures run at once.
+  max_open_conns: 4
+  # How long a forecast procedure may run before the database cancels it.
+  timeout: "30s"
 
 consul:
   addr: "127.0.0.1:28500"

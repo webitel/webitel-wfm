@@ -21,7 +21,7 @@ type Config struct {
 	Service  Service            `mapstructure:"service"`
 	Log      appconfig.Log      `mapstructure:"log"`
 	Postgres appconfig.Postgres `mapstructure:"postgres"`
-	Forecast appconfig.Postgres `mapstructure:"forecast"`
+	Forecast Forecast           `mapstructure:"forecast"`
 	Consul   appconfig.Consul   `mapstructure:"consul"`
 	Pubsub   appconfig.Pubsub   `mapstructure:"pubsub"`
 
@@ -33,6 +33,13 @@ type Service struct {
 	NodeID    string `mapstructure:"node_id"`
 	Addr      string `mapstructure:"addr"`
 	ProbeAddr string `mapstructure:"probe_addr"`
+}
+
+// Forecast is the database forecast procedures run in.
+type Forecast struct {
+	appconfig.Postgres `mapstructure:",squash"` //nolint:tagliatelle // squash takes no key
+
+	Timeout time.Duration `mapstructure:"timeout"`
 }
 
 // LeaderElection tunes the consul session that elects the instance running background jobs.
@@ -116,6 +123,8 @@ func registerServiceFlags(fs *pflag.FlagSet) {
 	fs.String("service.probe_addr", "127.0.0.1:10033", "address serving /livez, /readyz and /healthz; empty disables them")
 	fs.String("service.node_id", discovery.GenerateInstanceID(model.ServiceName), "instance id, unique per instance and stable across restarts: it owns the leader key and job leases")
 	fs.String("forecast.dsn", "", "PostgreSQL DSN for forecast calculation queries; defaults to postgres.dsn")
+	fs.Int("forecast.max_open_conns", 4, "connections to the forecast database, and so forecast procedures running at once")
+	fs.Duration("forecast.timeout", 30*time.Second, "how long a forecast procedure may run before the database cancels it")
 	fs.Duration("leader_election.session_ttl", 15*time.Second, "consul leader session TTL (10s..24h)")
 	fs.Duration("leader_election.lock_delay", time.Second, "delay before the leader key can be taken after a session dies")
 	fs.Duration("leader_election.retry_interval", 10*time.Second, "how often a standby instance tries to become leader")
@@ -166,6 +175,11 @@ func (c *Config) validate() error {
 
 	if c.JobTimeout <= 0 {
 		return errors.New("config: job_timeout must be positive")
+	}
+
+	// Postgres takes statement_timeout in whole milliseconds, and 0 means none.
+	if c.Forecast.Timeout < time.Second {
+		return errors.New("config: forecast.timeout must be at least 1s")
 	}
 
 	return nil
