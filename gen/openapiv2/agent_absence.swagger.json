@@ -201,6 +201,7 @@
           },
           {
             "name": "sort",
+            "description": "+absent_at when absent.",
             "in": "query",
             "required": false,
             "type": "string"

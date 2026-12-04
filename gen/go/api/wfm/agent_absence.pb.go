@@ -375,11 +375,12 @@ func (x *ReadAgentAbsenceResponse) GetItem() *Absence {
 }
 
 type SearchAgentAbsenceRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AgentId       int64                  `protobuf:"varint,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	Page          *int32                 `protobuf:"varint,2,opt,name=page,proto3,oneof" json:"page,omitempty"`
-	Size          *int32                 `protobuf:"varint,3,opt,name=size,proto3,oneof" json:"size,omitempty"`
-	Sort          *string                `protobuf:"bytes,4,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	AgentId int64                  `protobuf:"varint,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Page    *int32                 `protobuf:"varint,2,opt,name=page,proto3,oneof" json:"page,omitempty"`
+	Size    *int32                 `protobuf:"varint,3,opt,name=size,proto3,oneof" json:"size,omitempty"`
+	// +absent_at when absent.
+	Sort          *string `protobuf:"bytes,4,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1202,12 +1203,14 @@ const file_agent_absence_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\x03R\aagentId\"<\n" +
 	"\x18ReadAgentAbsenceResponse\x12 \n" +
-	"\x04item\x18\x01 \x01(\v2\f.wfm.AbsenceR\x04item\"\x9c\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\f.wfm.AbsenceR\x04item\"\xcd\x01\n" +
 	"\x19SearchAgentAbsenceRequest\x12\x19\n" +
-	"\bagent_id\x18\x01 \x01(\x03R\aagentId\x12\x17\n" +
-	"\x04page\x18\x02 \x01(\x05H\x00R\x04page\x88\x01\x01\x12\x17\n" +
-	"\x04size\x18\x03 \x01(\x05H\x01R\x04size\x88\x01\x01\x12\x17\n" +
-	"\x04sort\x18\x04 \x01(\tH\x02R\x04sort\x88\x01\x01B\a\n" +
+	"\bagent_id\x18\x01 \x01(\x03R\aagentId\x12 \n" +
+	"\x04page\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02 \x00H\x00R\x04page\x88\x01\x01\x12 \n" +
+	"\x04size\x18\x03 \x01(\x05B\a\xbaH\x04\x1a\x02 \x00H\x01R\x04size\x88\x01\x01\x126\n" +
+	"\x04sort\x18\x04 \x01(\tB\x1d\xbaH\x1ar\x18R\n" +
+	"+absent_atR\n" +
+	"-absent_atH\x02R\x04sort\x88\x01\x01B\a\n" +
 	"\x05_pageB\a\n" +
 	"\x05_sizeB\a\n" +
 	"\x05_sort\"@\n" +
