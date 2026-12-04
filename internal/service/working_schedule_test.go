@@ -194,6 +194,24 @@ func TestReadWorkingScheduleForecast(t *testing.T) {
 	}
 }
 
+// A team without a forecast calculation gets no hours and no error: the schedule page shows 0.
+func TestReadWorkingScheduleForecastWithoutCalculation(t *testing.T) {
+	ctx, _ := signedIn()
+
+	read, err := options.NewRead(ctx, options.WithID(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agents := int32(4)
+	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team"}})
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: []*model.ForecastCalculationResult{forecastRow(&agents)}}))
+
+	if out, err := svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{}); err != nil || len(out) > 0 {
+		t.Errorf("forecast = %v, %v; want no hours", out, err)
+	}
+}
+
 // Without a period the forecast covers the schedule's days, sent as UTC midnights: pgx
 // sends the wall clock, so a bound in the server's zone moves the day west of UTC.
 func TestReadWorkingScheduleForecastDefaultPeriod(t *testing.T) {
