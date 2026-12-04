@@ -51,6 +51,8 @@ func (p probeNode[T]) Select(_ context.Context, dest any, sql string, args ...an
 		}
 	case *[]int64: // a multi-row INSERT ... RETURNING id
 		*out = append(*out, p.ids...)
+	case *[]string: // a procedure lookup: found once
+		*out = append(*out, "found")
 	}
 
 	return nil
@@ -67,9 +69,6 @@ func (p probeNode[T]) Get(_ context.Context, dest any, sql string, args ...any) 
 		if p.rows != nil && len(*p.rows) > 0 {
 			*out = *(*p.rows)[0]
 		}
-	case **string: // a name lookup such as to_regproc: found
-		name := "found"
-		*out = &name
 	case *shiftSchedule: // the schedule lock: a draft takes every write
 		out.State = model.WorkingScheduleStateDraft
 	}
@@ -698,26 +697,26 @@ func TestForecastCalculationRouting(t *testing.T) {
 	}{
 		"create reads back": {
 			run: func(f *ForecastCalculation, _ *trace) (string, error) {
-				out, err := f.CreateForecastCalculation(ctx, user, &model.ForecastCalculation{Procedure: "proc"})
+				out, err := f.CreateForecastCalculation(ctx, user, &model.ForecastCalculation{Procedure: "wfm.proc"})
 				if err != nil {
 					return "", err
 				}
 
 				return out.Procedure, nil
 			},
-			asked:   []string{"primary", "primary", "primary"}, // to_regproc, the INSERT, the read-back
+			asked:   []string{"primary", "primary", "primary"}, // the procedure lookup, the INSERT, the read-back
 			witness: "proc",
 		},
 		"update reads back": {
 			run: func(f *ForecastCalculation, _ *trace) (string, error) {
-				out, err := f.UpdateForecastCalculation(ctx, user, &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "proc"})
+				out, err := f.UpdateForecastCalculation(ctx, user, &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "wfm.proc"})
 				if err != nil {
 					return "", err
 				}
 
 				return out.Procedure, nil
 			},
-			asked:   []string{"primary", "primary", "primary"}, // to_regproc, the UPDATE, the read-back
+			asked:   []string{"primary", "primary", "primary"}, // the procedure lookup, the UPDATE, the read-back
 			witness: "proc",
 		},
 		"execute runs the procedure last saved": {
@@ -726,10 +725,11 @@ func TestForecastCalculationRouting(t *testing.T) {
 					return "", err
 				}
 
-				return tr.calls[len(tr.calls)-1].sql, nil
+				return tr.calls[len(tr.calls)-2].args[1].(string), nil // the name the lookup resolves
 			},
-			asked:   []string{"primary", "primary", "primary"}, // the lookup, to_regproc, the procedure
-			witness: "FROM proc(",
+			// the lookup, read only, the timeout, the procedure lookup, the procedure
+			asked:   []string{"primary", "primary", "primary", "primary", "primary"},
+			witness: "proc",
 		},
 		"read": {
 			run: func(f *ForecastCalculation, _ *trace) (string, error) {
@@ -755,7 +755,7 @@ func TestForecastCalculationRouting(t *testing.T) {
 
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			primary := []*model.ForecastCalculation{{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "proc"}}
+			primary := []*model.ForecastCalculation{{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "wfm.proc"}}
 			standby := []*model.ForecastCalculation{{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "stale"}}
 
 			db, tr := newProbeStore(&primary, &standby, 7)

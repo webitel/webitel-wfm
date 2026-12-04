@@ -42,6 +42,7 @@ func TestValidate(t *testing.T) {
 				MonitorInterval: 5 * time.Second,
 			},
 			JobTimeout: 5 * time.Minute,
+			Forecast:   Forecast{Timeout: 30 * time.Second},
 		}
 	}
 
@@ -61,6 +62,7 @@ func TestValidate(t *testing.T) {
 		"no error cooldown":  func(c *Config) { c.LeaderElection.ErrorCooldown = 0 },
 		"no monitor":         func(c *Config) { c.LeaderElection.MonitorInterval = 0 },
 		"no job timeout":     func(c *Config) { c.JobTimeout = 0 },
+		"forecast under 1s":  func(c *Config) { c.Forecast.Timeout = 999 * time.Millisecond },
 	} {
 		cfg := valid()
 		cfg.Postgres.DSN = "dsn"

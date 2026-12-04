@@ -138,7 +138,7 @@ func ProvideStorage(lc fx.Lifecycle, cfg *config.Config, h *health.Registry) (db
 }
 
 func ProvideForecastStorage(lc fx.Lifecycle, cfg *config.Config, h *health.Registry) (dbsql.ForecastStore, error) {
-	db, err := newDB(cfg.Forecast)
+	db, err := newDB(cfg.Forecast.Postgres)
 	if err != nil {
 		return nil, err
 	}
