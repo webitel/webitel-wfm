@@ -3,6 +3,8 @@ package server
 import (
 	"go.uber.org/fx"
 
+	"github.com/webitel/webitel-go-kit/infra/discovery/consul"
+
 	"github.com/webitel/webitel-wfm/config"
 	"github.com/webitel/webitel-wfm/infra/leader"
 	grpcsrv "github.com/webitel/webitel-wfm/infra/server/grpc"
@@ -24,7 +26,7 @@ func MainModule(cfg *config.Config) fx.Option {
 			ProvideHealth,
 			ProvideProbes,
 			ProvideDiscovery,
-			ProvideLeaderElector,
+			fx.Annotate(ProvideLeaderElector, fx.As(fx.Self()), fx.As(new(consul.LeadershipElector))),
 			fx.Annotate(leader.New, fx.ParamTags(``, leader.TaskGroup)),
 			ProvideStorage,
 			ProvideForecastStorage,

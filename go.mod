@@ -24,7 +24,7 @@ require (
 	github.com/urfave/cli/v2 v2.27.7
 	github.com/webitel/webitel-go-kit/appconfig v0.0.0-20260901092450-f7cbb06aceb5
 	github.com/webitel/webitel-go-kit/cmd/protoc-gen-go-webitel v0.0.0-20240829153325-0ae7f6059b52
-	github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20260901092450-f7cbb06aceb5
+	github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20261204073909-055539adfe30
 	github.com/webitel/webitel-go-kit/infra/health v0.0.0-20260901092450-f7cbb06aceb5
 	github.com/webitel/webitel-go-kit/infra/otel v0.2.0
 	github.com/webitel/webitel-go-kit/infra/pgw v0.0.0-20260901092450-f7cbb06aceb5

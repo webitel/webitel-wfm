@@ -295,8 +295,8 @@ github.com/webitel/webitel-go-kit/appconfig v0.0.0-20260901092450-f7cbb06aceb5 h
 github.com/webitel/webitel-go-kit/appconfig v0.0.0-20260901092450-f7cbb06aceb5/go.mod h1:NUsijzMO1zB681559ejZHIcnAkeG7suicCgOiukaNMg=
 github.com/webitel/webitel-go-kit/cmd/protoc-gen-go-webitel v0.0.0-20240829153325-0ae7f6059b52 h1:HA0caEHcWdiKUSWXimKMhnfjLwStlW8tb2a5KZ0R4nY=
 github.com/webitel/webitel-go-kit/cmd/protoc-gen-go-webitel v0.0.0-20240829153325-0ae7f6059b52/go.mod h1:R9vkH8IqPFZbsS36tNcxaKeoBc6serKMW7ECcGhuvDg=
-github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20260901092450-f7cbb06aceb5 h1:/kpfhXfx//F2TcD9m57u4bA10XZVZ0WlxIutRYJVgQY=
-github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20260901092450-f7cbb06aceb5/go.mod h1:IhUZHd7EYD1pCoX9dNNlkpF+/c3Q6ODgBcluGDMbJrU=
+github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20261204073909-055539adfe30 h1:IyNu/jKyuYARRRorgxDPLeMeyllF/YhIUXIH4x10PBE=
+github.com/webitel/webitel-go-kit/infra/discovery v0.0.0-20261204073909-055539adfe30/go.mod h1:IhUZHd7EYD1pCoX9dNNlkpF+/c3Q6ODgBcluGDMbJrU=
 github.com/webitel/webitel-go-kit/infra/health v0.0.0-20260901092450-f7cbb06aceb5 h1:tMAcAy//iW3vZ4QUVuM/pjD0w3bpmRlS2BJdmoN0XfI=
 github.com/webitel/webitel-go-kit/infra/health v0.0.0-20260901092450-f7cbb06aceb5/go.mod h1:qumOZfpiFfBSIxGd3CMiEyiNKY4xNaVpUh6nlnTgoPk=
 github.com/webitel/webitel-go-kit/infra/otel v0.2.0 h1:hqHErrES6Rs6AwBVX5WKv30eV/7wjWMKSwocElIYDu8=
