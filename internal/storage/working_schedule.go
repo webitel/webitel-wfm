@@ -42,6 +42,7 @@ var workingScheduleOrder = map[string]string{
 type WorkingScheduleManager interface {
 	CreateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
 	ReadWorkingSchedule(ctx context.Context, read *options.Read) (*model.WorkingSchedule, error)
+	ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)
 	SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, error)
 	UpdateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
 	DeleteWorkingSchedule(ctx context.Context, read *options.Read) (int64, error)
@@ -137,6 +138,53 @@ func (w *WorkingSchedule) CreateWorkingSchedule(ctx context.Context, user *model
 // straight after saving an edit, and a standby may not have replicated it yet.
 func (w *WorkingSchedule) ReadWorkingSchedule(ctx context.Context, read *options.Read) (*model.WorkingSchedule, error) {
 	return w.read(ctx, w.db.Primary(), read)
+}
+
+// The days become slot bounds in the calendar's zone; a shift lasts at most a day, so its working date is at most
+// a day before its slots.
+const plannedSlotsSQL = `
+SELECT v.slot_at, count(DISTINCT v.agent_id)::int4 AS agents
+FROM wfm.agent_working_schedule_slot_v v
+         CROSS JOIN (SELECT tz.sys_name
+                     FROM wfm.working_schedule ws
+                              INNER JOIN flow.calendar c ON c.id = ws.calendar_id
+                              INNER JOIN flow.calendar_timezones tz ON tz.id = c.timezone_id
+                     WHERE ws.domain_id = $1
+                       AND ws.id = $2) z
+WHERE v.domain_id = $1
+  AND v.working_schedule_id = $2
+  AND NOT v.paused
+  AND v.schedule_at BETWEEN $3::date - 1 AND $4::date
+  AND v.slot_at >= $3::date::timestamp AT TIME ZONE z.sys_name
+  AND v.slot_at < ($4::date + 1)::timestamp AT TIME ZONE z.sys_name
+GROUP BY v.slot_at
+ORDER BY v.slot_at`
+
+const plannedDaysSQL = `
+SELECT s.schedule_at, count(DISTINCT wsa.agent_id)::int4 AS agents
+FROM wfm.agent_working_schedule s
+         INNER JOIN wfm.working_schedule_agent wsa ON wsa.domain_id = s.domain_id AND wsa.id = s.working_schedule_agent_id
+WHERE s.domain_id = $1
+  AND wsa.working_schedule_id = $2
+  AND s.schedule_at BETWEEN $3::date AND $4::date
+GROUP BY s.schedule_at
+ORDER BY s.schedule_at`
+
+// ReadWorkingSchedulePlanned reads from the primary: the front rereads the plan straight after every edit.
+func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error) {
+	args := []any{read.User().DomainID, read.ID(), date.From.Time, date.To.Time}
+
+	var slots []*model.PlannedSlot
+	if err := w.db.Primary().Select(ctx, &slots, plannedSlotsSQL, args...); err != nil {
+		return nil, nil, err
+	}
+
+	var days []*model.PlannedDay
+	if err := w.db.Primary().Select(ctx, &days, plannedDaysSQL, args...); err != nil {
+		return nil, nil, err
+	}
+
+	return slots, days, nil
 }
 
 func (w *WorkingSchedule) read(ctx context.Context, node dbsql.Node, read *options.Read) (*model.WorkingSchedule, error) {
