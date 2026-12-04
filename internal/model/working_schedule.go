@@ -45,6 +45,11 @@ func (s WorkingScheduleState) StateWritable() bool {
 	return s.ShiftsWritable()
 }
 
+// AsksUnplannedDays: moving to pending or active asks what to do with the days nobody planned.
+func (s WorkingScheduleState) AsksUnplannedDays() bool {
+	return s == WorkingScheduleStatePending || s == WorkingScheduleStateActive
+}
+
 // Deletable: an active schedule is worked by; its state changes first.
 func (s WorkingScheduleState) Deletable() bool {
 	return s == WorkingScheduleStateDraft || s == WorkingScheduleStatePending || s == WorkingScheduleStateArchived

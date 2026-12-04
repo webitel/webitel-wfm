@@ -36,11 +36,16 @@ func TestWorkingScheduleStateKeepsItsName(t *testing.T) {
 
 		svc := &updateService{}
 
-		_, err := NewWorkingSchedule(svc).UpdateWorkingScheduleState(ctx, &pb.UpdateWorkingScheduleStateRequest{
+		out, err := NewWorkingSchedule(svc).UpdateWorkingScheduleState(ctx, &pb.UpdateWorkingScheduleStateRequest{
 			Id: 7, State: pb.WorkingScheduleState(pb.WorkingScheduleState_value[name]), Etag: must(etag.EncodeEtag(etag.EtagWorkingSchedule, 7, 3)),
+			FillDaysOff: new(true),
 		})
-		if err != nil || svc.got.ID != 7 || svc.got.Ver != 3 || svc.got.State != state {
-			t.Errorf("%s comes in as model %+v, %v, want %s", name, svc.got, err, state)
+		if err != nil || svc.got.ID != 7 || svc.got.Ver != 3 || svc.got.State != state || svc.fill == nil || !*svc.fill {
+			t.Errorf("%s comes in as model %+v, fill %v, %v, want %s", name, svc.got, svc.fill, err, state)
+		}
+
+		if out.GetFilledDays() != 3 {
+			t.Errorf("%s: filled_days %d, want 3", name, out.GetFilledDays())
 		}
 	}
 }
@@ -89,7 +94,8 @@ func TestWorkingScheduleEtagCarriesTheVersion(t *testing.T) {
 type updateService struct {
 	service.WorkingScheduleManager
 
-	got *model.WorkingSchedule
+	got  *model.WorkingSchedule
+	fill *bool
 }
 
 func (s *updateService) UpdateWorkingSchedule(_ context.Context, _ *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error) {
@@ -104,10 +110,10 @@ func (s *updateService) UpdateWorkingScheduleBlockOutsideActivity(_ context.Cont
 	return s.got, nil
 }
 
-func (s *updateService) UpdateWorkingScheduleState(_ context.Context, read *options.Read, ver int32, state model.WorkingScheduleState) (*model.WorkingSchedule, error) {
-	s.got = &model.WorkingSchedule{DomainRecord: model.DomainRecord{ID: read.ID()}, Ver: ver, State: state}
+func (s *updateService) UpdateWorkingScheduleState(_ context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error) {
+	s.got, s.fill = &model.WorkingSchedule{DomainRecord: model.DomainRecord{ID: read.ID()}, Ver: ver, State: state}, fillDaysOff
 
-	return s.got, nil
+	return s.got, 3, nil
 }
 
 // An update, the block switch and a state change need the etag of the very schedule they name. Without a usable one

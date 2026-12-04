@@ -27,6 +27,7 @@ var (
 	ErrWorkingScheduleArchived = errors.FailedPrecondition("an archived working schedule is read only", errors.WithID("storage.working_schedule.archived"))
 
 	ErrWorkingScheduleActivationRefused = errors.FailedPrecondition("the schedule breaks the rules of an active schedule", errors.WithID("storage.working_schedule.activation_refused"))
+	ErrWorkingScheduleUnplannedDays     = errors.FailedPrecondition("the schedule has unplanned days: fill them with days off or leave them empty", errors.WithID("storage.working_schedule.unplanned_days"))
 )
 
 // ReasonWorkingScheduleTeamActive: the team has another active schedule on overlapping dates; no agent or date.
@@ -48,7 +49,7 @@ type WorkingScheduleManager interface {
 	UpdateWorkingScheduleAddAgents(ctx context.Context, read *options.Read, agentIDs []int64) ([]*model.LookupItem, error)
 	UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error)
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error)
-	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState) (*model.WorkingSchedule, error)
+	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
 
 	DeactivatedAgents(ctx context.Context, domainID int64, agentIDs []int64) ([]int64, error)
 }
@@ -461,11 +462,16 @@ func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.
 }
 
 // UpdateWorkingScheduleState moves the schedule to another state; moving to active first checks the rules of an active schedule.
-func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState) (*model.WorkingSchedule, error) {
+// Moving to pending or active with unplanned days refuses without fillDaysOff, or fills them with days off when it is
+// true, and returns how many it filled.
+func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error) {
 	domainID, id := read.User().DomainID, read.ID()
 	activate := state == model.WorkingScheduleStateActive
 
-	var out *model.WorkingSchedule
+	var (
+		out    *model.WorkingSchedule
+		filled int32
+	)
 
 	err := w.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
 		// The team's and the agents' locks come before the row, the order shift writes take them in.
@@ -474,7 +480,7 @@ func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, read *
 			Agents []int64 `db:"agents"`
 		}
 
-		if activate {
+		if state.AsksUnplannedDays() {
 			if err := tx.Primary().Get(ctx, &locked, `SELECT ws.team_id,
        array(SELECT wsa.agent_id FROM wfm.working_schedule_agent wsa WHERE wsa.domain_id = $1 AND wsa.working_schedule_id = ws.id) AS agents
 FROM wfm.working_schedule ws
@@ -517,6 +523,26 @@ WHERE ws.domain_id = $1
 			}
 		}
 
+		if state.AsksUnplannedDays() {
+			agents, dates, err := unplannedDays(ctx, tx, schedule, locked.Agents)
+			if err != nil {
+				return err
+			}
+
+			switch {
+			case len(agents) == 0:
+			case fillDaysOff == nil:
+				return errors.Wrap(ErrWorkingScheduleUnplannedDays, errors.WithValue("days", len(agents)))
+			case *fillDaysOff:
+				types := slices.Repeat([]int64{int64(model.AgentAbsenceTypeDayOff)}, len(agents))
+
+				if err := tx.Primary().Get(ctx, &filled, "WITH upserted AS ("+upsertAbsencesSQL+") SELECT count(*) FROM upserted",
+					domainID, read.User().ID, agents, dates, types); err != nil {
+					return err
+				}
+			}
+		}
+
 		if err := tx.Primary().Exec(ctx, "UPDATE wfm.working_schedule SET state = $1, updated_by = $2, ver = ver + 1 WHERE domain_id = $3 AND id = $4",
 			state, read.User().ID, domainID, id); err != nil {
 			return err
@@ -527,10 +553,72 @@ WHERE ws.domain_id = $1
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
-	return out, nil
+	return out, filled, nil
+}
+
+// unplannedDays lists, pairwise, the dates of the schedule on which its agents have neither an absence nor a shift in
+// any schedule whose shifts can still change, so a day off there writes as an absence would.
+func unplannedDays(ctx context.Context, tx dbsql.Tx, schedule *shiftSchedule, agentIDs []int64) ([]int64, []time.Time, error) {
+	var (
+		agents []int64
+		dates  []time.Time
+	)
+
+	for _, agent := range agentIDs {
+		for date := schedule.StartDate; !date.After(schedule.EndDate); date = date.AddDate(0, 0, 1) {
+			agents, dates = append(agents, agent), append(dates, date)
+		}
+	}
+
+	if len(agents) == 0 {
+		return nil, nil, nil
+	}
+
+	shifts, err := absenceShifts(ctx, tx, schedule.DomainID, agents, dates)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var absences []struct {
+		AgentID int64     `db:"agent_id"`
+		Date    time.Time `db:"absent_at"`
+	}
+
+	if err := tx.Primary().Select(ctx, &absences, `SELECT agent_id, absent_at
+FROM wfm.agent_absence
+WHERE domain_id = $1
+  AND agent_id = ANY ($2::bigint[])
+  AND absent_at BETWEEN $3 AND $4`, schedule.DomainID, agentIDs, schedule.StartDate, schedule.EndDate); err != nil {
+		return nil, nil, err
+	}
+
+	type day struct {
+		agent int64
+		date  time.Time
+	}
+
+	planned := make(map[day]bool, len(shifts)+len(absences))
+	for _, s := range shifts {
+		planned[day{s.AgentID, s.Date.Time}] = true
+	}
+
+	for _, a := range absences {
+		planned[day{a.AgentID, a.Date}] = true
+	}
+
+	n := 0
+
+	for i := range agents {
+		if !planned[day{agents[i], dates[i]}] {
+			agents[n], dates[n] = agents[i], dates[i]
+			n++
+		}
+	}
+
+	return agents[:n], dates[:n], nil
 }
 
 // Only active schedules count: the team's other ones on the same days, and the agents' shifts in other
