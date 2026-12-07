@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 	"github.com/webitel/webitel-go-kit/pkg/etag"
 
@@ -11,7 +13,6 @@ import (
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/service"
-	"github.com/webitel/webitel-wfm/pkg/timeutils"
 )
 
 // ErrWorkingScheduleEtag: a missing, malformed or foreign etag carries no usable
@@ -77,7 +78,7 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, req *
 	out := make([]*pb.ForecastHour, 0, len(items))
 	for _, i := range items {
 		out = append(out, &pb.ForecastHour{
-			Date:    timeutils.Date(i.Timestamp.Time).UnixMilli(),
+			Date:    model.DateMillis(pgtype.Date{Time: i.Timestamp.Time, Valid: true}),
 			StartAt: i.Timestamp.Time.UnixMilli(),
 			Agents:  *i.Agents,
 		})

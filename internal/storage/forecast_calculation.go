@@ -30,6 +30,9 @@ const (
 
 	// maxForecastRows bounds a forecast; the row past it tells an overflow from an exact fit.
 	maxForecastRows = 10000
+
+	// forecastReturns are the types of forecast_at and agents, as pg_typeof names them.
+	forecastReturns = "timestamp with time zone, integer"
 )
 
 var (
@@ -39,6 +42,7 @@ var (
 	ErrForecastReadOnly           = errors.FailedPrecondition("forecast calculation procedure may only read", errors.WithID("storage.forecast_calculation.read_only"))
 	ErrForecastTooManyRows        = errors.FailedPrecondition("forecast calculation procedure returned too many rows", errors.WithID("storage.forecast_calculation.too_many_rows"))
 	ErrForecastBusy               = errors.Unavailable("forecast database is busy", errors.WithID("storage.forecast_calculation.busy"))
+	ErrForecastContract           = errors.FailedPrecondition("forecast calculation procedure must take the domain id and its arguments and return forecast_at timestamptz and agents integer", errors.WithID("storage.forecast_calculation.contract"))
 )
 
 type ForecastCalculationManager interface {
@@ -48,7 +52,7 @@ type ForecastCalculationManager interface {
 	UpdateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error)
 	DeleteForecastCalculation(ctx context.Context, user *model.SignedInUser, id int64) (int64, error)
 
-	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween) ([]*model.ForecastCalculationResult, error)
+	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error)
 }
 
 type ForecastCalculation struct {
@@ -197,7 +201,7 @@ func (f *ForecastCalculation) DeleteForecastCalculation(ctx context.Context, use
 	return id, nil
 }
 
-func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween) ([]*model.ForecastCalculationResult, error) {
+func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error) {
 	// The Forecast block runs the procedure as it was last saved; a standby
 	// may still hold the previous one.
 	item, err := f.read(ctx, f.db.Primary(), user, &model.SearchItem{ID: id})
@@ -205,7 +209,7 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 		return nil, err
 	}
 
-	par, args := interpolateArguments(item.Args, teamID, forecast)
+	par, args := interpolateArguments(item.Args, user.DomainID, teamID, forecast, zone)
 
 	ctx, cancel := context.WithTimeout(ctx, f.timeout+forecastTimeoutMargin)
 	defer cancel()
@@ -227,12 +231,29 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 			return err
 		}
 
-		return tx.Primary().Select(ctx, &out, "SELECT * FROM "+proc+"("+par+") LIMIT "+strconv.Itoa(maxForecastRows+1), args...)
+		call := proc + "(" + par + ") f"
+
+		// The join keeps no row of the procedure, so it does not run: the types come from its signature, for an empty
+		// forecast too. Any other type would fail the scan or, as a time without a zone, read as UTC.
+		var returns string
+		if err := tx.Primary().Get(ctx, &returns, "SELECT format('%s, %s', pg_typeof(f.forecast_at), pg_typeof(f.agents)) FROM "+
+			call+" RIGHT JOIN (SELECT 1) one ON false", args...); err != nil {
+			return err
+		}
+
+		if returns != forecastReturns {
+			return errors.Wrap(ErrForecastContract, errors.WithValue("returns", returns))
+		}
+
+		return tx.Primary().Select(ctx, &out, "SELECT f.forecast_at, f.agents FROM "+call+" LIMIT "+strconv.Itoa(maxForecastRows+1), args...)
 	})
 
 	var pgErr *pgconn.PgError
 	switch {
 	case err == nil:
+	// Raised by the call, not inside the procedure: it takes other arguments or returns other columns.
+	case errors.As(err, &pgErr) && pgErr.Where == "" && (pgErr.Code == pgerrcode.UndefinedFunction || pgErr.Code == pgerrcode.UndefinedColumn):
+		return nil, errors.Wrap(ErrForecastContract, errors.WithCause(err), errors.WithValue("detail", pgErr.Message))
 	case errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ReadOnlySQLTransaction:
 		return nil, errors.Wrap(ErrForecastReadOnly, errors.WithCause(err))
 	case errors.As(err, &pgErr) && pgErr.Code == pgerrcode.QueryCanceled:
@@ -257,7 +278,7 @@ func checkProcedure(ctx context.Context, db dbsql.Node, proc string) (string, er
 	var names []string
 	if name, ok := strings.CutPrefix(proc, forecastSchema+"."); ok {
 		if err := db.Select(ctx, &names, "SELECT format('%I.%I', n.nspname, p.proname) FROM pg_proc p "+
-			"JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.proname = $2", forecastSchema, name); err != nil {
+			"JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.proname = $2 AND p.prokind = 'f'", forecastSchema, name); err != nil {
 			return "", err
 		}
 	}
@@ -274,35 +295,40 @@ func checkProcedure(ctx context.Context, db dbsql.Node, proc string) (string, er
 	}
 }
 
-// interpolateArguments generates SQL parameters list ($1, $2, ...)
-// and replaces argument placeholder with value.
+// interpolateArguments generates SQL parameters list ($1::bigint, $2::text, ...) and replaces argument placeholder
+// with value. The first is always the domain, which the form cannot set, so a procedure can keep to it. Each is cast
+// to its type of the contract, so a procedure declared with other types does not resolve.
 //
 //	$__teamId() => 1
-//	$__timeFrom() => 1000000000
-//	$__timeTo() => 1000000001
-func interpolateArguments(args []string, teamID int64, forecast *model.FilterBetween) (string, []any) {
-	if len(args) == 0 {
-		return "", nil
-	}
+//	$__timeFrom() => 2026-11-01 00:00:00+02
+//	$__timeTo() => 2026-12-01 00:00:00+02
+//	$__timezone() => Europe/Kyiv
+func interpolateArguments(args []string, domainID, teamID int64, forecast *model.FilterBetween, zone *time.Location) (string, []any) {
+	parameters := "$1::bigint"
 
-	parameters := "$1"
+	out := make([]any, 0, len(args)+1)
+	out = append(out, domainID)
 
-	out := make([]any, 0, len(args))
 	for i, a := range args {
-		if i > 0 {
-			parameters = parameters + ", $" + strconv.Itoa(i+1)
-		}
+		var (
+			value any = a
+			cast      = "text"
+		)
 
 		switch a {
 		case "$__teamId()":
-			out = append(out, teamID)
+			value, cast = teamID, "bigint"
 		case "$__timeFrom()":
-			out = append(out, forecast.From)
+			value, cast = forecast.From.Time, "timestamptz"
 		case "$__timeTo()":
-			out = append(out, forecast.To)
-		default:
-			out = append(out, a)
+			value, cast = forecast.To.Time, "timestamptz"
+		case "$__timezone()":
+			value = zone.String()
 		}
+
+		parameters += ", $" + strconv.Itoa(i+2) + "::" + cast
+
+		out = append(out, value)
 	}
 
 	return parameters, out

@@ -27,20 +27,25 @@ func (f *forecastRecorder) ReadWorkingScheduleForecast(_ context.Context, _ *opt
 	return f.rows, nil
 }
 
-func (f *forecastRecorder) ExecuteForecastCalculation(_ context.Context, _ *model.SignedInUser, _, _ int64, period *model.FilterBetween) ([]*model.ForecastCalculationResult, error) {
+func (f *forecastRecorder) ExecuteForecastCalculation(_ context.Context, _ *model.SignedInUser, _, _ int64, period *model.FilterBetween, _ *time.Location) ([]*model.ForecastCalculationResult, error) {
 	f.period = period
 
 	return f.rows, nil
 }
 
 // The forecast takes its period in epoch milliseconds, like every moment on the platform,
-// and gives each hour of its answer with its day as UTC midnight, both in milliseconds.
+// and gives each hour of its answer with its day in the calendar's zone as UTC midnight, both in milliseconds.
 func TestForecastPeriodIsInMillis(t *testing.T) {
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	from := time.Date(2026, 11, 1, 22, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 11, 2, 21, 59, 59, 999e6, time.UTC)
 	agents := int32(3)
-	hour := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
-	svc := &forecastRecorder{rows: []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamp{Time: hour, Valid: true}, Agents: &agents}}}
+	hour := time.Date(2026, 11, 2, 0, 0, 0, 0, kyiv)
+	svc := &forecastRecorder{rows: []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamptz{Time: hour, Valid: true}, Agents: &agents}}}
 	period := &pb.FilterBetween{From: from.UnixMilli(), To: to.UnixMilli()}
 
 	got := func(name string) {

@@ -20,7 +20,7 @@ var (
 	periodEnd   = time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
 )
 
-// scheduleStore serves one working schedule covering October 2026.
+// scheduleStore serves one working schedule covering October 2026, with its calendar in Kyiv.
 type scheduleStore struct {
 	storage.WorkingScheduleManager
 }
@@ -32,6 +32,10 @@ func (scheduleStore) ReadWorkingSchedule(_ context.Context, read *options.Read) 
 		StartDateAt:  pgtype.Date{Time: periodStart, Valid: true},
 		EndDateAt:    pgtype.Date{Time: periodEnd, Valid: true},
 	}, nil
+}
+
+func (scheduleStore) ScheduleCalendar(context.Context, *model.SignedInUser, int64) (*model.ScheduleCalendar, error) {
+	return &model.ScheduleCalendar{TimeZone: "Europe/Kyiv"}, nil
 }
 
 // shiftStore lists every agent it holds whatever the filter, as the storage

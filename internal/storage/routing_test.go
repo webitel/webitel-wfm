@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
@@ -71,6 +72,8 @@ func (p probeNode[T]) Get(_ context.Context, dest any, sql string, args ...any) 
 		}
 	case *shiftSchedule: // the schedule lock: a draft takes every write
 		out.State = model.WorkingScheduleStateDraft
+	case *string: // a forecast procedure's types: the contract's
+		*out = forecastReturns
 	}
 
 	return nil
@@ -721,14 +724,14 @@ func TestForecastCalculationRouting(t *testing.T) {
 		},
 		"execute runs the procedure last saved": {
 			run: func(f *ForecastCalculation, tr *trace) (string, error) {
-				if _, err := f.ExecuteForecastCalculation(ctx, user, 7, 3, &model.FilterBetween{}); err != nil {
+				if _, err := f.ExecuteForecastCalculation(ctx, user, 7, 3, &model.FilterBetween{}, time.UTC); err != nil {
 					return "", err
 				}
 
-				return tr.calls[len(tr.calls)-2].args[1].(string), nil // the name the lookup resolves
+				return tr.calls[len(tr.calls)-3].args[1].(string), nil // the name the lookup resolves
 			},
-			// the lookup, read only, the timeout, the procedure lookup, the procedure
-			asked:   []string{"primary", "primary", "primary", "primary", "primary"},
+			// the lookup, read only, the timeout, the procedure lookup, its types, the procedure
+			asked:   []string{"primary", "primary", "primary", "primary", "primary", "primary"},
 			witness: "proc",
 		},
 		"read": {

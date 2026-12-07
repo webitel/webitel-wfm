@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"time"
 
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
 	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
@@ -90,7 +91,8 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, re
 		To:   model.TimestampFromMillis(req.GetForecastData().GetTo()),
 	}
 
-	out, err := f.service.ExecuteForecastCalculation(ctx, s.SignedInUser, req.GetId(), req.GetTeamId(), forecast)
+	// shortcut: UTC, until the request carries a time zone.
+	out, err := f.service.ExecuteForecastCalculation(ctx, s.SignedInUser, req.GetId(), req.GetTeamId(), forecast, time.UTC)
 	if err != nil {
 		return nil, err
 	}
