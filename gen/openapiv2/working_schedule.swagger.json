@@ -365,6 +365,81 @@
         ]
       }
     },
+    "/wfm/lookups/working_schedules/{id}/plan": {
+      "delete": {
+        "summary": "Cancels the queued or running job. Refusals: storage.job.finished.",
+        "operationId": "WorkingScheduleService_CancelWorkingSchedulePlanning",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmCancelWorkingSchedulePlanningResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      },
+      "post": {
+        "summary": "Queues planning and returns the job; writes refuse with storage.working_schedule.planning\nuntil it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,\nno_working_conditions; service.working_schedule.empty_forecast_calculation.",
+        "operationId": "WorkingScheduleService_PlanWorkingSchedule",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmPlanWorkingScheduleResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "etag": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      }
+    },
     "/wfm/lookups/working_schedules/{id}/planned": {
       "get": {
         "summary": "How many agents are on a shift and not on a pause, per 15 minutes and per day. It reads\nonly the schedule, so every edit of it changes the result.",
@@ -577,7 +652,13 @@
                     },
                     "etag": {
                       "type": "string",
-                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+                      "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+                    },
+                    "lastPlanning": {
+                      "$ref": "#/definitions/wfmPlanningJob"
+                    },
+                    "hasShifts": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -617,6 +698,14 @@
             "type": "object",
             "$ref": "#/definitions/protobufAny"
           }
+        }
+      }
+    },
+    "wfmCancelWorkingSchedulePlanningResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
         }
       }
     },
@@ -692,6 +781,14 @@
         }
       }
     },
+    "wfmPlanWorkingScheduleResponse": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        }
+      }
+    },
     "wfmPlannedDay": {
       "type": "object",
       "properties": {
@@ -719,6 +816,45 @@
           "format": "int32"
         }
       }
+    },
+    "wfmPlanningJob": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "$ref": "#/definitions/wfmPlanningJobState"
+        },
+        "createdBy": {
+          "$ref": "#/definitions/wfmLookupEntity"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "errorCode": {
+          "type": "string",
+          "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed."
+        }
+      }
+    },
+    "wfmPlanningJobState": {
+      "type": "string",
+      "enum": [
+        "PLANNING_JOB_STATE_UNSPECIFIED",
+        "PLANNING_JOB_STATE_QUEUED",
+        "PLANNING_JOB_STATE_RUNNING",
+        "PLANNING_JOB_STATE_DONE",
+        "PLANNING_JOB_STATE_FAILED",
+        "PLANNING_JOB_STATE_CANCELED"
+      ],
+      "default": "PLANNING_JOB_STATE_UNSPECIFIED"
     },
     "wfmReadWorkingScheduleForecastResponse": {
       "type": "object",
@@ -907,7 +1043,13 @@
         },
         "etag": {
           "type": "string",
-          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState\nand UpdateWorkingScheduleBlockOutsideActivity require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+          "description": "Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,\nUpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with\nstorage.working_schedule.version_conflict (409) when the schedule has changed since."
+        },
+        "lastPlanning": {
+          "$ref": "#/definitions/wfmPlanningJob"
+        },
+        "hasShifts": {
+          "type": "boolean"
         }
       }
     },

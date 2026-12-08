@@ -18,6 +18,7 @@ var (
 	ErrWorkingScheduleUpdateDraft = errors.InvalidArgument("working schedule can only be updated in a draft state", errors.WithID("service.working_schedule.state"))
 	ErrAgentNotAllowed            = errors.Forbidden("you haven't read access to a desired set of agents")
 	ErrAgentDeactivated           = errors.InvalidArgument("agents of deactivated users can't be added to a working schedule", errors.WithID("service.working_schedule.agent_deactivated"))
+	ErrEmptyForecastCalculation   = errors.FailedPrecondition("the team has no forecast calculation to plan by", errors.WithID("service.working_schedule.empty_forecast_calculation"))
 )
 
 type WorkingScheduleManager interface {
@@ -35,6 +36,9 @@ type WorkingScheduleManager interface {
 	UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error)
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error)
 	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
+
+	PlanWorkingSchedule(ctx context.Context, read *options.Read, ver int32) (*model.PlanningJob, error)
+	CancelWorkingSchedulePlanning(ctx context.Context, read *options.Read) (*model.PlanningJob, error)
 }
 
 type WorkingSchedule struct {
@@ -273,4 +277,26 @@ func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.
 
 func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error) {
 	return w.storage.UpdateWorkingScheduleState(ctx, read, ver, state, fillDaysOff)
+}
+
+func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, read *options.Read, ver int32) (*model.PlanningJob, error) {
+	ws, err := w.storage.ReadWorkingSchedule(ctx, read)
+	if err != nil {
+		return nil, err
+	}
+
+	team, err := w.engine.TeamService().Team(ctx, ws.Team.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	if team.GetForecastCalculation().GetId() == 0 {
+		return nil, errors.Wrap(ErrEmptyForecastCalculation, errors.WithValue("team", team.GetName()))
+	}
+
+	return w.storage.PlanWorkingSchedule(ctx, read, ver)
+}
+
+func (w *WorkingSchedule) CancelWorkingSchedulePlanning(ctx context.Context, read *options.Read) (*model.PlanningJob, error) {
+	return w.storage.CancelWorkingSchedulePlanning(ctx, read)
 }

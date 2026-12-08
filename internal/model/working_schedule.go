@@ -52,6 +52,11 @@ func (s WorkingScheduleState) AsksUnplannedDays() bool {
 	return s == WorkingScheduleStatePending || s == WorkingScheduleStateActive
 }
 
+// Plannable: planning replaces every shift, so an active schedule is not planned until the product decides.
+func (s WorkingScheduleState) Plannable() bool {
+	return s == WorkingScheduleStateDraft || s == WorkingScheduleStatePending
+}
+
 // Deletable: an active schedule is worked by; its state changes first.
 func (s WorkingScheduleState) Deletable() bool {
 	return s == WorkingScheduleStateDraft || s == WorkingScheduleStatePending || s == WorkingScheduleStateArchived
@@ -74,6 +79,8 @@ type WorkingSchedule struct {
 	Agents               []*LookupItem `db:"agents,json"`
 	TotalAgents          int64         `db:"total_agents"`
 	Ver                  int32         `db:"ver"`
+	LastPlanning         *PlanningJob  `db:"last_planning,json"`
+	HasShifts            bool          `db:"has_shifts"`
 }
 
 // PlannedSlot is a 15-minute slot and how many agents are on a shift and not on a pause in it.
@@ -124,6 +131,8 @@ func (w *WorkingSchedule) MarshalProto() *pb.WorkingSchedule {
 		BlockOutsideActivity: w.BlockOutsideActivity,
 		Agents:               agents,
 		TotalAgents:          w.TotalAgents,
+		LastPlanning:         w.LastPlanning.MarshalProto(),
+		HasShifts:            w.HasShifts,
 	}
 
 	// ver starts at 1: 0 means a field mask left it out, and a token built from

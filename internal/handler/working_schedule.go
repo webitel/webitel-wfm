@@ -249,6 +249,39 @@ func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, req *p
 	return &pb.UpdateWorkingScheduleStateResponse{Item: out.MarshalProto(), FilledDays: filled}, nil
 }
 
+func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, req *pb.PlanWorkingScheduleRequest) (*pb.PlanWorkingScheduleResponse, error) {
+	ver, err := scheduleVersion(req.GetId(), req.GetEtag())
+	if err != nil {
+		return nil, err
+	}
+
+	read, err := options.NewRead(ctx, options.WithID(req.GetId()))
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := w.service.PlanWorkingSchedule(ctx, read, ver)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.PlanWorkingScheduleResponse{Job: out.MarshalProto()}, nil
+}
+
+func (w *WorkingSchedule) CancelWorkingSchedulePlanning(ctx context.Context, req *pb.CancelWorkingSchedulePlanningRequest) (*pb.CancelWorkingSchedulePlanningResponse, error) {
+	read, err := options.NewRead(ctx, options.WithID(req.GetId()))
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := w.service.CancelWorkingSchedulePlanning(ctx, read)
+	if err != nil {
+		return nil, err
+	}
+
+	return &pb.CancelWorkingSchedulePlanningResponse{Job: out.MarshalProto()}, nil
+}
+
 // scheduleVersion is the version in the etag of schedule id; any other etag is a bad request, not a conflict.
 func scheduleVersion(id int64, tag string) (int32, error) {
 	t, err := etag.ExpectEtag(etag.EtagWorkingSchedule, tag)
