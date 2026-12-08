@@ -1,6 +1,8 @@
 package model
 
 import (
+	"time"
+
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
@@ -72,6 +74,18 @@ type WorkingSchedule struct {
 	Agents               []*LookupItem `db:"agents,json"`
 	TotalAgents          int64         `db:"total_agents"`
 	Ver                  int32         `db:"ver"`
+}
+
+// PlannedSlot is a 15-minute slot and how many agents are on a shift and not on a pause in it.
+type PlannedSlot struct {
+	StartAt time.Time `db:"slot_at"`
+	Agents  int32     `db:"agents"`
+}
+
+// PlannedDay is a working date and how many agents have a shift on it.
+type PlannedDay struct {
+	Date   pgtype.Date `db:"schedule_at"`
+	Agents int32       `db:"agents"`
 }
 
 func (w *WorkingSchedule) Validate() error {

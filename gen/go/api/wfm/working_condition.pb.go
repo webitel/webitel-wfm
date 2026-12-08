@@ -522,7 +522,7 @@ type WorkingCondition struct {
 	UpdatedBy        *LookupEntity          `protobuf:"bytes,6,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	Name             string                 `protobuf:"bytes,7,opt,name=name,proto3" json:"name,omitempty"`
 	Description      *string                `protobuf:"bytes,8,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	WorkdayHours     *int32                 `protobuf:"varint,9,opt,name=workday_hours,json=workdayHours,proto3,oneof" json:"workday_hours,omitempty"`
+	WorkdayHours     *float64               `protobuf:"fixed64,9,opt,name=workday_hours,json=workdayHours,proto3,oneof" json:"workday_hours,omitempty"`
 	WorkdaysPerMonth *int32                 `protobuf:"varint,10,opt,name=workdays_per_month,json=workdaysPerMonth,proto3,oneof" json:"workdays_per_month,omitempty"`
 	Vacation         *int32                 `protobuf:"varint,11,opt,name=vacation,proto3,oneof" json:"vacation,omitempty"`
 	SickLeaves       *int32                 `protobuf:"varint,12,opt,name=sick_leaves,json=sickLeaves,proto3,oneof" json:"sick_leaves,omitempty"`
@@ -620,7 +620,7 @@ func (x *WorkingCondition) GetDescription() string {
 	return ""
 }
 
-func (x *WorkingCondition) GetWorkdayHours() int32 {
+func (x *WorkingCondition) GetWorkdayHours() float64 {
 	if x != nil && x.WorkdayHours != nil {
 		return *x.WorkdayHours
 	}
@@ -721,7 +721,7 @@ const file_working_condition_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03B\n" +
 	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\"0\n" +
 	"\x1eDeleteWorkingConditionResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\xbf\t\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\x86\v\n" +
 	"\x10WorkingCondition\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\x03R\bdomainId\x12\x1d\n" +
@@ -735,8 +735,9 @@ const file_working_condition_proto_rawDesc = "" +
 	"updated_by\x18\x06 \x01(\v2\x11.wfm.LookupEntityR\tupdatedBy\x12!\n" +
 	"\x04name\x18\a \x01(\tB\r\xbaH\n" +
 	"\xc8\x01\x01r\x05\x10\x01\x18\xfa\x01R\x04name\x12%\n" +
-	"\vdescription\x18\b \x01(\tH\x00R\vdescription\x88\x01\x01\x123\n" +
-	"\rworkday_hours\x18\t \x01(\x05B\t\xbaH\x06\x1a\x04\x18\x18 \x00H\x01R\fworkdayHours\x88\x01\x01\x12<\n" +
+	"\vdescription\x18\b \x01(\tH\x00R\vdescription\x88\x01\x01\x12\xef\x01\n" +
+	"\rworkday_hours\x18\t \x01(\x01B\xc4\x01\xbaH\xc0\x01\xba\x01\xa8\x01\n" +
+	" working_conditions.workday_hours\x122workday_hours should have at most 2 decimal places\x1aP!(this > 0.0 && this <= 24.0) || double(int(this * 100.0 + 0.5)) / 100.0 == this\x12\x12\x19\x00\x00\x00\x00\x00\x008@!\x00\x00\x00\x00\x00\x00\x00\x00H\x01R\fworkdayHours\x88\x01\x01\x12<\n" +
 	"\x12workdays_per_month\x18\n" +
 	" \x01(\x05B\t\xbaH\x06\x1a\x04\x18\x1f \x00H\x02R\x10workdaysPerMonth\x88\x01\x01\x12+\n" +
 	"\bvacation\x18\v \x01(\x05B\n" +
@@ -749,8 +750,8 @@ const file_working_condition_proto_rawDesc = "" +
 	"\x0epause_duration\x18\x0e \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x18\xa0\v(\x00H\x06R\rpauseDuration\x88\x01\x01\x128\n" +
 	"\x0epause_template\x18\x0f \x01(\v2\x11.wfm.LookupEntityR\rpauseTemplate\x12=\n" +
-	"\x0eshift_template\x18\x10 \x01(\v2\x11.wfm.LookupEntityH\aR\rshiftTemplate\x88\x01\x01:\xd9\x02\xbaH\xd5\x02\x1a\xa3\x01\n" +
-	" working_conditions.working_hours\x123workday_hours should be greater than pause_duration\x1aJ!has(this.workday_hours) || this.workday_hours * 60 >= this.pause_duration\x1a\xac\x01\n" +
+	"\x0eshift_template\x18\x10 \x01(\v2\x11.wfm.LookupEntityH\aR\rshiftTemplate\x88\x01\x01:\xe3\x02\xbaH\xdf\x02\x1a\xad\x01\n" +
+	" working_conditions.working_hours\x123workday_hours should be greater than pause_duration\x1aT!has(this.workday_hours) || this.workday_hours * 60.0 >= double(this.pause_duration)\x1a\xac\x01\n" +
 	"#working_conditions.non_working_days\x12Jsum of vacation, sick_leaves and days_off should not be more that 365 days\x1a9(this.vacation + this.sick_leaves + this.days_off) <= 365B\x0e\n" +
 	"\f_descriptionB\x10\n" +
 	"\x0e_workday_hoursB\x15\n" +

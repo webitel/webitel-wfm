@@ -7,7 +7,7 @@ type WorkingCondition struct {
 
 	Name             string      `json:"name" db:"name"`
 	Description      *string     `json:"description" db:"description"`
-	WorkdayHours     *int32      `json:"workday_hours" db:"workday_hours"`
+	WorkdayHours     *float64    `json:"workday_hours" db:"workday_hours"`
 	WorkdaysPerMonth *int32      `json:"workdays_per_month" db:"workdays_per_month"`
 	Vacation         *int32      `json:"vacation" db:"vacation"`
 	SickLeaves       *int32      `json:"sick_leaves" db:"sick_leaves"`

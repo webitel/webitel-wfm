@@ -87,6 +87,38 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, req *
 	return &pb.ReadWorkingScheduleForecastResponse{Items: out}, nil
 }
 
+func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, req *pb.ReadWorkingSchedulePlannedRequest) (*pb.ReadWorkingSchedulePlannedResponse, error) {
+	read, err := options.NewRead(ctx, options.WithID(req.GetId()))
+	if err != nil {
+		return nil, err
+	}
+
+	date := &model.FilterBetween{
+		From: model.DayStart(model.DateFromMillis(req.GetDate().GetFrom())),
+		To:   model.DayStart(model.DateFromMillis(req.GetDate().GetTo())),
+	}
+
+	slots, days, err := w.service.ReadWorkingSchedulePlanned(ctx, read, date)
+	if err != nil {
+		return nil, err
+	}
+
+	out := &pb.ReadWorkingSchedulePlannedResponse{
+		Slots: make([]*pb.PlannedSlot, 0, len(slots)),
+		Days:  make([]*pb.PlannedDay, 0, len(days)),
+	}
+
+	for _, s := range slots {
+		out.Slots = append(out.Slots, &pb.PlannedSlot{StartAt: s.StartAt.UnixMilli(), Agents: s.Agents})
+	}
+
+	for _, d := range days {
+		out.Days = append(out.Days, &pb.PlannedDay{Date: model.DateMillis(d.Date), Agents: d.Agents})
+	}
+
+	return out, nil
+}
+
 func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, req *pb.SearchWorkingScheduleRequest) (*pb.SearchWorkingScheduleResponse, error) {
 	opts := []options.Option{
 		options.WithPagination(req.GetPage(), req.GetSize()),

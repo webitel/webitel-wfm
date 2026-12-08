@@ -20,7 +20,6 @@ import (
 var (
 	ErrWorkingScheduleUpdateDraft = errors.InvalidArgument("working schedule can only be updated in a draft state", errors.WithID("service.working_schedule.state"))
 	ErrAgentNotAllowed            = errors.Forbidden("you haven't read access to a desired set of agents")
-	ErrEmptyForecastCalculation   = errors.InvalidArgument("attached team doesn't have configured forecast calculation procedure", errors.WithID("service.working_schedule.empty_forecast_calculation"))
 	ErrAgentDeactivated           = errors.InvalidArgument("agents of deactivated users can't be added to a working schedule", errors.WithID("service.working_schedule.agent_deactivated"))
 )
 
@@ -29,6 +28,7 @@ type WorkingScheduleManager interface {
 	ReadWorkingSchedule(ctx context.Context, read *options.Read) (*model.WorkingSchedule, error)
 
 	ReadWorkingScheduleForecast(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.ForecastCalculationResult, error)
+	ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)
 
 	SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, bool, error)
 	UpdateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
@@ -114,17 +114,8 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 		return nil, err
 	}
 
-	if !date.From.Valid {
-		date.From = model.DayStart(ws.StartDateAt)
-	}
-
-	if !date.To.Valid {
-		date.To = model.DayStart(ws.EndDateAt)
-	}
-
-	period := timeutils.NewPeriod(date.From.Time, date.To.Time, timeutils.IncludeAll)
-	if !timeutils.NewPeriod(ws.StartDateAt.Time, ws.EndDateAt.Time, timeutils.IncludeAll).Contains(period) {
-		return nil, ErrAgentWorkingScheduleDateFilter
+	if err := schedulePeriod(ws, date); err != nil {
+		return nil, err
 	}
 
 	team, err := w.engine.TeamService().Team(ctx, ws.Team.ID)
@@ -132,8 +123,9 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 		return nil, err
 	}
 
-	if team.GetForecastCalculation() == nil || team.GetForecastCalculation().GetId() == 0 {
-		return nil, errors.Wrap(ErrEmptyForecastCalculation, errors.WithValue("team", team.GetName()))
+	// The schedule page shows 0 for a team without a forecast calculation; only Plan refuses it.
+	if team.GetForecastCalculation().GetId() == 0 {
+		return nil, nil
 	}
 
 	calendar, err := w.storage.ScheduleCalendar(ctx, read.User(), read.ID())
@@ -158,6 +150,37 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 	}
 
 	return forecast, nil
+}
+
+func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error) {
+	ws, err := w.storage.ReadWorkingSchedule(ctx, read)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if err := schedulePeriod(ws, date); err != nil {
+		return nil, nil, err
+	}
+
+	return w.storage.ReadWorkingSchedulePlanned(ctx, read, date)
+}
+
+// schedulePeriod takes an absent bound of date from the schedule and refuses days outside it.
+func schedulePeriod(ws *model.WorkingSchedule, date *model.FilterBetween) error {
+	if !date.From.Valid {
+		date.From = model.DayStart(ws.StartDateAt)
+	}
+
+	if !date.To.Valid {
+		date.To = model.DayStart(ws.EndDateAt)
+	}
+
+	period := timeutils.NewPeriod(date.From.Time, date.To.Time, timeutils.IncludeAll)
+	if !timeutils.NewPeriod(ws.StartDateAt.Time, ws.EndDateAt.Time, timeutils.IncludeAll).Contains(period) {
+		return ErrAgentWorkingScheduleDateFilter
+	}
+
+	return nil
 }
 
 // dayStart is the first moment of day's date in zone. Where the clock skips midnight, time.Date may give the hour
