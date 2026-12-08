@@ -29,6 +29,8 @@ const (
 	WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_FullMethodName          = "/wfm.WorkingScheduleService/UpdateWorkingScheduleRemoveAgent"
 	WorkingScheduleService_UpdateWorkingScheduleState_FullMethodName                = "/wfm.WorkingScheduleService/UpdateWorkingScheduleState"
 	WorkingScheduleService_UpdateWorkingScheduleBlockOutsideActivity_FullMethodName = "/wfm.WorkingScheduleService/UpdateWorkingScheduleBlockOutsideActivity"
+	WorkingScheduleService_PlanWorkingSchedule_FullMethodName                       = "/wfm.WorkingScheduleService/PlanWorkingSchedule"
+	WorkingScheduleService_CancelWorkingSchedulePlanning_FullMethodName             = "/wfm.WorkingScheduleService/CancelWorkingSchedulePlanning"
 	WorkingScheduleService_DeleteWorkingSchedule_FullMethodName                     = "/wfm.WorkingScheduleService/DeleteWorkingSchedule"
 )
 
@@ -88,6 +90,12 @@ type WorkingScheduleServiceClient interface {
 	// Refusals: storage.working_schedule.archived; storage.working_schedule.version_conflict
 	// (409) - the header changed since the read.
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, in *UpdateWorkingScheduleBlockOutsideActivityRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleBlockOutsideActivityResponse, error)
+	// Queues planning and returns the job; writes refuse with storage.working_schedule.planning
+	// until it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,
+	// no_working_conditions; service.working_schedule.empty_forecast_calculation.
+	PlanWorkingSchedule(ctx context.Context, in *PlanWorkingScheduleRequest, opts ...grpc.CallOption) (*PlanWorkingScheduleResponse, error)
+	// Cancels the queued or running job. Refusals: storage.job.finished.
+	CancelWorkingSchedulePlanning(ctx context.Context, in *CancelWorkingSchedulePlanningRequest, opts ...grpc.CallOption) (*CancelWorkingSchedulePlanningResponse, error)
 	// Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
 	// refuses with storage.working_schedule.active until its state changes.
 	DeleteWorkingSchedule(ctx context.Context, in *DeleteWorkingScheduleRequest, opts ...grpc.CallOption) (*DeleteWorkingScheduleResponse, error)
@@ -201,6 +209,26 @@ func (c *workingScheduleServiceClient) UpdateWorkingScheduleBlockOutsideActivity
 	return out, nil
 }
 
+func (c *workingScheduleServiceClient) PlanWorkingSchedule(ctx context.Context, in *PlanWorkingScheduleRequest, opts ...grpc.CallOption) (*PlanWorkingScheduleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlanWorkingScheduleResponse)
+	err := c.cc.Invoke(ctx, WorkingScheduleService_PlanWorkingSchedule_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workingScheduleServiceClient) CancelWorkingSchedulePlanning(ctx context.Context, in *CancelWorkingSchedulePlanningRequest, opts ...grpc.CallOption) (*CancelWorkingSchedulePlanningResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelWorkingSchedulePlanningResponse)
+	err := c.cc.Invoke(ctx, WorkingScheduleService_CancelWorkingSchedulePlanning_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workingScheduleServiceClient) DeleteWorkingSchedule(ctx context.Context, in *DeleteWorkingScheduleRequest, opts ...grpc.CallOption) (*DeleteWorkingScheduleResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteWorkingScheduleResponse)
@@ -267,6 +295,12 @@ type WorkingScheduleServiceServer interface {
 	// Refusals: storage.working_schedule.archived; storage.working_schedule.version_conflict
 	// (409) - the header changed since the read.
 	UpdateWorkingScheduleBlockOutsideActivity(context.Context, *UpdateWorkingScheduleBlockOutsideActivityRequest) (*UpdateWorkingScheduleBlockOutsideActivityResponse, error)
+	// Queues planning and returns the job; writes refuse with storage.working_schedule.planning
+	// until it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,
+	// no_working_conditions; service.working_schedule.empty_forecast_calculation.
+	PlanWorkingSchedule(context.Context, *PlanWorkingScheduleRequest) (*PlanWorkingScheduleResponse, error)
+	// Cancels the queued or running job. Refusals: storage.job.finished.
+	CancelWorkingSchedulePlanning(context.Context, *CancelWorkingSchedulePlanningRequest) (*CancelWorkingSchedulePlanningResponse, error)
 	// Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
 	// refuses with storage.working_schedule.active until its state changes.
 	DeleteWorkingSchedule(context.Context, *DeleteWorkingScheduleRequest) (*DeleteWorkingScheduleResponse, error)
@@ -309,6 +343,12 @@ func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleState(cont
 }
 func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleBlockOutsideActivity(context.Context, *UpdateWorkingScheduleBlockOutsideActivityRequest) (*UpdateWorkingScheduleBlockOutsideActivityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateWorkingScheduleBlockOutsideActivity not implemented")
+}
+func (UnimplementedWorkingScheduleServiceServer) PlanWorkingSchedule(context.Context, *PlanWorkingScheduleRequest) (*PlanWorkingScheduleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlanWorkingSchedule not implemented")
+}
+func (UnimplementedWorkingScheduleServiceServer) CancelWorkingSchedulePlanning(context.Context, *CancelWorkingSchedulePlanningRequest) (*CancelWorkingSchedulePlanningResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelWorkingSchedulePlanning not implemented")
 }
 func (UnimplementedWorkingScheduleServiceServer) DeleteWorkingSchedule(context.Context, *DeleteWorkingScheduleRequest) (*DeleteWorkingScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteWorkingSchedule not implemented")
@@ -515,6 +555,42 @@ func _WorkingScheduleService_UpdateWorkingScheduleBlockOutsideActivity_Handler(s
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkingScheduleService_PlanWorkingSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlanWorkingScheduleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkingScheduleServiceServer).PlanWorkingSchedule(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkingScheduleService_PlanWorkingSchedule_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkingScheduleServiceServer).PlanWorkingSchedule(ctx, req.(*PlanWorkingScheduleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkingScheduleService_CancelWorkingSchedulePlanning_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelWorkingSchedulePlanningRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkingScheduleServiceServer).CancelWorkingSchedulePlanning(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkingScheduleService_CancelWorkingSchedulePlanning_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkingScheduleServiceServer).CancelWorkingSchedulePlanning(ctx, req.(*CancelWorkingSchedulePlanningRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkingScheduleService_DeleteWorkingSchedule_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteWorkingScheduleRequest)
 	if err := dec(in); err != nil {
@@ -579,6 +655,14 @@ var WorkingScheduleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateWorkingScheduleBlockOutsideActivity",
 			Handler:    _WorkingScheduleService_UpdateWorkingScheduleBlockOutsideActivity_Handler,
+		},
+		{
+			MethodName: "PlanWorkingSchedule",
+			Handler:    _WorkingScheduleService_PlanWorkingSchedule_Handler,
+		},
+		{
+			MethodName: "CancelWorkingSchedulePlanning",
+			Handler:    _WorkingScheduleService_CancelWorkingSchedulePlanning_Handler,
 		},
 		{
 			MethodName: "DeleteWorkingSchedule",

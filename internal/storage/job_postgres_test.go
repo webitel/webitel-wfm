@@ -440,6 +440,40 @@ func TestLastJobOfScheduleOnPostgres(t *testing.T) {
 	}
 }
 
+// A canceled running job is no longer its owner's: the owner cannot write its result, and no recovery requeues it.
+func TestCancelRunningJobOnPostgres(t *testing.T) {
+	db, conn := newPostgres(t, shiftSeed)
+	ctx := context.Background()
+	jobs := NewJob(db)
+
+	enqueue(t, jobs, planningJob(1, 1))
+	job := claim(t, jobs, "a", -time.Second)
+
+	if err := jobs.CancelOfSchedule(ctx, 2, 1, model.JobKindPlanning); !errors.Is(err, ErrJobFinished) {
+		t.Fatalf("cancel from another domain: %v, want %v", err, ErrJobFinished)
+	}
+
+	if err := jobs.CancelOfSchedule(ctx, 1, 1, model.JobKindPlanning); err != nil {
+		t.Fatal(err)
+	}
+
+	if held, err := jobs.Held(ctx, "a", job.ID); held || err != nil {
+		t.Errorf("held after cancel: %t, %v", held, err)
+	}
+
+	if err := jobs.Complete(ctx, "a", job.ID, json.RawMessage(`{}`)); !errors.Is(err, ErrJobLeaseLost) {
+		t.Errorf("complete after cancel: %v, want %v", err, ErrJobLeaseLost)
+	}
+
+	if ids, err := jobs.RecoverExpired(ctx); len(ids) > 0 || err != nil {
+		t.Errorf("recovered %v, %v; want none", ids, err)
+	}
+
+	if got := jobByID(t, conn, job.ID); got.State != model.JobStateCanceled || got.LockedBy != nil || got.FinishedAt == nil {
+		t.Errorf("after cancel: %+v", got)
+	}
+}
+
 func TestJobOfALostLeaseStaysWithItsNewOwnerOnPostgres(t *testing.T) {
 	db, conn := newPostgres(t, shiftSeed)
 	ctx := context.Background()

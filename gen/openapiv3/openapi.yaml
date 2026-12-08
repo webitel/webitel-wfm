@@ -1434,6 +1434,64 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /wfm/lookups/working_schedules/{id}/plan:
+        post:
+            tags:
+                - WorkingScheduleService
+            description: |-
+                Queues planning and returns the job; writes refuse with storage.working_schedule.planning
+                 until it ends. Refusals: storage.job.active; storage.working_schedule.plan_active, no_agents,
+                 no_working_conditions; service.working_schedule.empty_forecast_calculation.
+            operationId: WorkingScheduleService_PlanWorkingSchedule
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PlanWorkingScheduleRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PlanWorkingScheduleResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        delete:
+            tags:
+                - WorkingScheduleService
+            description: 'Cancels the queued or running job. Refusals: storage.job.finished.'
+            operationId: WorkingScheduleService_CancelWorkingSchedulePlanning
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CancelWorkingSchedulePlanningResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /wfm/lookups/working_schedules/{id}/planned:
         get:
             tags:
@@ -1717,6 +1775,11 @@ components:
                 end:
                     type: integer
                     format: int32
+        CancelWorkingSchedulePlanningResponse:
+            type: object
+            properties:
+                job:
+                    $ref: '#/components/schemas/PlanningJob'
         CreateAgentAbsenceRequest:
             type: object
             properties:
@@ -2124,6 +2187,18 @@ components:
                     type: string
                 cause:
                     $ref: '#/components/schemas/LookupEntity'
+        PlanWorkingScheduleRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                etag:
+                    type: string
+        PlanWorkingScheduleResponse:
+            type: object
+            properties:
+                job:
+                    $ref: '#/components/schemas/PlanningJob'
         PlannedDay:
             type: object
             properties:
@@ -2142,6 +2217,25 @@ components:
                 agents:
                     type: integer
                     format: int32
+        PlanningJob:
+            type: object
+            properties:
+                id:
+                    type: string
+                state:
+                    type: integer
+                    format: enum
+                createdBy:
+                    $ref: '#/components/schemas/LookupEntity'
+                createdAt:
+                    type: string
+                finishedAt:
+                    type: string
+                errorCode:
+                    type: string
+                    description: |-
+                        Of a failed job: service.job.timeout, service.planning.forecast_procedure,
+                         service.planning.forecast_format or service.job.failed.
         ReadAgentAbsenceResponse:
             type: object
             properties:
@@ -2750,9 +2844,13 @@ components:
                 etag:
                     type: string
                     description: |-
-                        Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState
-                         and UpdateWorkingScheduleBlockOutsideActivity require it and refuse with
+                        Version of the row, returned by every read. UpdateWorkingSchedule, UpdateWorkingScheduleState,
+                         UpdateWorkingScheduleBlockOutsideActivity and PlanWorkingSchedule require it and refuse with
                          storage.working_schedule.version_conflict (409) when the schedule has changed since.
+                lastPlanning:
+                    $ref: '#/components/schemas/PlanningJob'
+                hasShifts:
+                    type: boolean
 tags:
     - name: AgentAbsenceService
     - name: AgentWorkingConditionsService

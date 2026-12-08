@@ -14,6 +14,7 @@ import (
 var (
 	ErrJobActive    = errors.FailedPrecondition("the schedule already has a job of this kind queued or running", errors.WithID("storage.job.active"))
 	ErrJobLeaseLost = errors.Aborted("the job is not running under this owner", errors.WithID("storage.job.lease_lost"))
+	ErrJobFinished  = errors.FailedPrecondition("the schedule has no job of this kind queued or running", errors.WithID("storage.job.finished"))
 )
 
 // ADR-004: a job interrupted this many times fails instead of going back to the queue.
@@ -64,6 +65,12 @@ const failJobSQL = `
 UPDATE wfm.job
 SET state = 'failed', error_code = $3, error = $4, finished_at = now(), locked_by = NULL, locked_until = NULL
 WHERE id = $1 AND state = 'running' AND locked_by = $2
+RETURNING id`
+
+const cancelScheduleJobSQL = `
+UPDATE wfm.job
+SET state = 'canceled', finished_at = now(), locked_by = NULL, locked_until = NULL
+WHERE domain_id = $1 AND working_schedule_id = $2 AND kind = $3 AND state IN ('queued', 'running')
 RETURNING id`
 
 const heldJobSQL = `SELECT EXISTS (SELECT 1 FROM wfm.job WHERE id = $1 AND state = 'running' AND locked_by = $2)`
@@ -136,6 +143,18 @@ func (j *Job) Held(ctx context.Context, owner string, id int64) (bool, error) {
 	}
 
 	return held, nil
+}
+
+// CancelOfSchedule cancels the schedule's queued or running job of kind; a running one stops when its owner next checks Held.
+func (j *Job) CancelOfSchedule(ctx context.Context, domainID, scheduleID int64, kind model.JobKind) error {
+	var id int64
+
+	err := j.db.Primary().Get(ctx, &id, cancelScheduleJobSQL, domainID, scheduleID, kind)
+	if errors.Is(err, dbsql.ErrNoRows) {
+		return errors.Wrap(ErrJobFinished, errors.WithValue("working_schedule_id", scheduleID))
+	}
+
+	return err
 }
 
 func (j *Job) LastOfSchedule(ctx context.Context, domainID, scheduleID int64) (*model.Job, error) {

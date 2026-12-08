@@ -28,6 +28,11 @@ var (
 
 	ErrWorkingScheduleActivationRefused = errors.FailedPrecondition("the schedule breaks the rules of an active schedule", errors.WithID("storage.working_schedule.activation_refused"))
 	ErrWorkingScheduleUnplannedDays     = errors.FailedPrecondition("the schedule has unplanned days: fill them with days off or leave them empty", errors.WithID("storage.working_schedule.unplanned_days"))
+
+	ErrWorkingSchedulePlanning            = errors.FailedPrecondition("the working schedule is being planned; write once planning ends", errors.WithID("storage.working_schedule.planning"))
+	ErrWorkingSchedulePlanActive          = errors.FailedPrecondition("an active working schedule is not planned", errors.WithID("storage.working_schedule.plan_active"))
+	ErrWorkingScheduleNoAgents            = errors.FailedPrecondition("the working schedule has no agents to plan", errors.WithID("storage.working_schedule.no_agents"))
+	ErrWorkingScheduleNoWorkingConditions = errors.FailedPrecondition("agents without working conditions are not planned", errors.WithID("storage.working_schedule.no_working_conditions"))
 )
 
 // ReasonWorkingScheduleTeamActive: the team has another active schedule on overlapping dates; no agent or date.
@@ -51,6 +56,9 @@ type WorkingScheduleManager interface {
 	UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error)
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error)
 	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
+
+	PlanWorkingSchedule(ctx context.Context, read *options.Read, ver int32) (*model.PlanningJob, error)
+	CancelWorkingSchedulePlanning(ctx context.Context, read *options.Read) (*model.PlanningJob, error)
 
 	DeactivatedAgents(ctx context.Context, domainID int64, agentIDs []int64) ([]int64, error)
 }
@@ -399,6 +407,93 @@ func (w *WorkingSchedule) DeleteWorkingSchedule(ctx context.Context, read *optio
 	}
 
 	return read.ID(), nil
+}
+
+const planAgentsSQL = `
+SELECT count(*)                                                                                   AS agents,
+       coalesce(array_agg(wsa.agent_id ORDER BY wsa.agent_id) FILTER (WHERE awc.agent_id IS NULL), '{}') AS without_conditions
+FROM wfm.working_schedule_agent wsa
+         LEFT JOIN wfm.agent_working_conditions awc ON awc.domain_id = wsa.domain_id AND awc.agent_id = wsa.agent_id
+WHERE wsa.domain_id = $1
+  AND wsa.working_schedule_id = $2`
+
+const lastPlanningSQL = `SELECT last_planning FROM wfm.working_schedule_v WHERE domain_id = $1 AND id = $2`
+
+// PlanWorkingSchedule queues planning of a draft or pending schedule whose agents all have working conditions.
+func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, read *options.Read, ver int32) (*model.PlanningJob, error) {
+	user := read.User()
+
+	var out model.WorkingSchedule
+
+	err := w.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+		// The update lock waits for the writes in flight, so none lands after the job is queued.
+		schedule, err := lockSchedule(ctx, tx, user.DomainID, read.ID(), lockUpdate)
+
+		switch {
+		case errors.Is(err, ErrWorkingSchedulePlanning):
+			return errors.Wrap(ErrJobActive, errors.WithValue("working_schedule_id", read.ID()))
+		case err != nil:
+			return err
+		case schedule.State == model.WorkingScheduleStateActive:
+			return ErrWorkingSchedulePlanActive
+		case !schedule.State.Plannable():
+			return ErrWorkingScheduleArchived
+		case schedule.Ver != ver:
+			return ErrWorkingScheduleVersionConflict
+		}
+
+		var agents struct {
+			Count             int64   `db:"agents"`
+			WithoutConditions []int64 `db:"without_conditions"`
+		}
+
+		if err := tx.Primary().Get(ctx, &agents, planAgentsSQL, user.DomainID, read.ID()); err != nil {
+			return err
+		}
+
+		if agents.Count == 0 {
+			return ErrWorkingScheduleNoAgents
+		}
+
+		if len(agents.WithoutConditions) > 0 {
+			vs := make([]model.Violation, 0, len(agents.WithoutConditions))
+			for _, id := range agents.WithoutConditions {
+				vs = append(vs, model.Violation{AgentID: id, Reason: errors.ID(ErrWorkingScheduleNoWorkingConditions)})
+			}
+
+			return model.Refuse(ErrWorkingScheduleNoWorkingConditions, vs...)
+		}
+
+		job := &model.Job{Kind: model.JobKindPlanning, DomainID: &user.DomainID, WorkingScheduleID: &schedule.ID, CreatedBy: &user.ID}
+		if _, err := NewJob(tx).Enqueue(ctx, job); err != nil {
+			return err
+		}
+
+		return tx.Primary().Get(ctx, &out, lastPlanningSQL, user.DomainID, read.ID())
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return out.LastPlanning, nil
+}
+
+// CancelWorkingSchedulePlanning cancels the schedule's queued or running planning job; the schedule stays as it was.
+func (w *WorkingSchedule) CancelWorkingSchedulePlanning(ctx context.Context, read *options.Read) (*model.PlanningJob, error) {
+	var out model.WorkingSchedule
+
+	err := w.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+		if err := NewJob(tx).CancelOfSchedule(ctx, read.User().DomainID, read.ID(), model.JobKindPlanning); err != nil {
+			return err
+		}
+
+		return tx.Primary().Get(ctx, &out, lastPlanningSQL, read.User().DomainID, read.ID())
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return out.LastPlanning, nil
 }
 
 // writableAgents locks the schedule as shift writes do and refuses one whose agents are read only.

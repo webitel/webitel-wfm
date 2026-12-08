@@ -212,6 +212,23 @@ func TestReadWorkingScheduleForecastWithoutCalculation(t *testing.T) {
 	}
 }
 
+// Plan refuses a team without a forecast calculation by the team's name, before the storage locks the schedule.
+func TestPlanWorkingScheduleWithoutCalculation(t *testing.T) {
+	ctx, _ := signedIn()
+
+	read, err := options.NewRead(ctx, options.WithID(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team"}})
+
+	_, err = NewWorkingSchedule(scheduleStore{}, eng, nil).PlanWorkingSchedule(ctx, read, 1)
+	if !errors.Is(err, ErrEmptyForecastCalculation) || errors.Value(err, "team") != "team" {
+		t.Errorf("err = %v, want %v for team", err, ErrEmptyForecastCalculation)
+	}
+}
+
 // Without a period the forecast covers the schedule's days, sent as UTC midnights: pgx
 // sends the wall clock, so a bound in the server's zone moves the day west of UTC.
 func TestReadWorkingScheduleForecastDefaultPeriod(t *testing.T) {
