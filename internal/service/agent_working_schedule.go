@@ -13,7 +13,6 @@ import (
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/storage"
-	"github.com/webitel/webitel-wfm/pkg/timeutils"
 )
 
 var (
@@ -63,18 +62,8 @@ func (a *AgentWorkingSchedule) SearchAgentsWorkingSchedule(ctx context.Context, 
 		search.SearchItem.Date = &model.FilterBetween{}
 	}
 
-	date := search.SearchItem.Date
-	if !date.From.Valid {
-		date.From = model.DayStart(ws.StartDateAt)
-	}
-
-	if !date.To.Valid {
-		date.To = model.DayStart(ws.EndDateAt)
-	}
-
-	period := timeutils.NewPeriod(date.From.Time, date.To.Time, timeutils.IncludeAll)
-	if !timeutils.NewPeriod(ws.StartDateAt.Time, ws.EndDateAt.Time, timeutils.IncludeAll).Contains(period) {
-		return nil, ErrAgentWorkingScheduleDateFilter
+	if err := schedulePeriod(ws, search.SearchItem.Date); err != nil {
+		return nil, err
 	}
 
 	filtered := len(search.SupervisorIDs) > 0 || len(search.TeamIDs) > 0 || len(search.SkillIDs) > 0
