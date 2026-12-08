@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/grpc/codes"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
@@ -13,6 +14,7 @@ import (
 )
 
 var (
+	ErrForecastCalculationEmptyTime      = errors.FailedPrecondition("forecast calculation procedure returned a row without a finite time", errors.WithID("service.forecast_calculation.empty_time"))
 	ErrForecastCalculationEmptyAgents    = errors.New("forecast calculation procedure returned an hour without a number of agents", errors.WithCode(codes.FailedPrecondition), errors.WithID("service.forecast_calculation.empty_agents"))
 	ErrForecastCalculationNegativeAgents = errors.FailedPrecondition("forecast calculation procedure returned a negative number of agents", errors.WithID("service.forecast_calculation.negative_agents"))
 	ErrForecastCalculationHour           = errors.FailedPrecondition("forecast calculation procedure returned a time that is not the start of an hour of the period in its time zone", errors.WithID("service.forecast_calculation.hour"))
@@ -98,6 +100,8 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 		at := i.Timestamp.Time.In(zone)
 
 		switch {
+		case !i.Timestamp.Valid || i.Timestamp.InfinityModifier != pgtype.Finite:
+			return nil, ErrForecastCalculationEmptyTime
 		case i.Agents == nil:
 			return nil, errors.Wrap(ErrForecastCalculationEmptyAgents, errors.WithValue("forecast_at", at.Format(time.RFC3339)))
 		case *i.Agents < 0:

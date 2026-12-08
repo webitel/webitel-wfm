@@ -257,7 +257,8 @@ func TestForecastOffTheContractIsRejected(t *testing.T) {
 		"an hour of UTC":                {rows: []*model.ForecastCalculationResult{row(time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC), &agents)}, want: ErrForecastCalculationHour},
 		"an hour before the period":     {rows: []*model.ForecastCalculationResult{row(from.Add(-time.Hour), &agents)}, want: ErrForecastCalculationHour},
 		"the hour the period ends at":   {rows: []*model.ForecastCalculationResult{row(from.Add(24*time.Hour), &agents)}, want: ErrForecastCalculationHour},
-		"no time":                       {rows: []*model.ForecastCalculationResult{{Agents: &agents}}, want: ErrForecastCalculationHour},
+		"no time":                       {rows: []*model.ForecastCalculationResult{{Agents: &agents}}, want: ErrForecastCalculationEmptyTime},
+		"an infinite time":              {rows: []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, Agents: &agents}}, want: ErrForecastCalculationEmptyTime},
 		"the same hour in another zone": {rows: []*model.ForecastCalculationResult{row(from, &agents), row(from.UTC(), &agents)}, want: ErrForecastCalculationDuplicateHour},
 	} {
 		t.Run(name, func(t *testing.T) {
