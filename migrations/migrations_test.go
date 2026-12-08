@@ -355,3 +355,21 @@ VALUES (1, 1, 1, 'conditions', 1, `+values+`)`)
 		}
 	}
 }
+
+// Older databases still have a working condition view over workday_hours.
+func TestWorkdayHoursOverLeftoverView(t *testing.T) {
+	db, p := newDB(t)
+	ctx := context.Background()
+
+	if _, err := p.UpTo(ctx, 20261204120000); err != nil {
+		t.Fatalf("up to 20261204120000: %v", err)
+	}
+
+	if err := commit(ctx, db, "CREATE VIEW wfm.working_condition_v AS SELECT id, workday_hours FROM wfm.working_condition"); err != nil {
+		t.Fatalf("leftover view: %v", err)
+	}
+
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+}
