@@ -341,10 +341,12 @@ func TestWorkingConditionChecks(t *testing.T) {
 	}
 
 	for values, want := range map[string]string{
-		"200, 100, 65, null, null": "",
-		"200, 100, 66, null, null": "working_condition_non_working_days_check",
-		"null, null, null, 1, 60":  "",
-		"null, null, null, 1, 61":  "working_condition_working_hours_check",
+		"200, 100, 65, null, null":   "",
+		"200, 100, 66, null, null":   "working_condition_non_working_days_check",
+		"null, null, null, 1, 60":    "",
+		"null, null, null, 1, 61":    "working_condition_working_hours_check",
+		"null, null, null, 4.5, 270": "",
+		"null, null, null, 4.5, 271": "working_condition_working_hours_check",
 	} {
 		err := commit(ctx, db, `INSERT INTO wfm.working_condition (domain_id, created_by, updated_by, name, pause_template_id, vacation, sick_leaves, days_off, workday_hours, pause_duration)
 VALUES (1, 1, 1, 'conditions', 1, `+values+`)`)

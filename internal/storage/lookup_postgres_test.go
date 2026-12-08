@@ -99,3 +99,23 @@ VALUES (1, 1, 1, 1, 'first', 1), (2, 1, 1, 1, 'second', 1);`)
 		}
 	}
 }
+
+// A workday of hundredths of an hour reads back as written and takes a pause as long as itself.
+func TestWorkingConditionWorkdayHoursOnPostgres(t *testing.T) {
+	db, _ := newPostgres(t, shiftSeed+`
+INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VALUES (1, 1, 1, 1, 'pauses');`)
+	ctx := userCtx(1, 1)
+
+	hours, pause := 6.75, int32(405)
+
+	wc, err := NewWorkingCondition(db).CreateWorkingCondition(ctx, &model.SignedInUser{ID: 1, DomainID: 1}, &model.WorkingCondition{
+		Name: "part time", WorkdayHours: &hours, PauseDuration: &pause, PauseTemplate: model.LookupItem{ID: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if wc.WorkdayHours == nil || *wc.WorkdayHours != hours {
+		t.Errorf("workday hours %v, want %v", wc.WorkdayHours, hours)
+	}
+}

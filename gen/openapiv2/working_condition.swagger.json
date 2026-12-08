@@ -236,8 +236,8 @@
                       "type": "string"
                     },
                     "workdayHours": {
-                      "type": "integer",
-                      "format": "int32"
+                      "type": "number",
+                      "format": "double"
                     },
                     "workdaysPerMonth": {
                       "type": "integer",
@@ -406,8 +406,8 @@
           "type": "string"
         },
         "workdayHours": {
-          "type": "integer",
-          "format": "int32"
+          "type": "number",
+          "format": "double"
         },
         "workdaysPerMonth": {
           "type": "integer",
