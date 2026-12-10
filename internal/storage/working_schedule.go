@@ -23,7 +23,7 @@ var ErrWorkingScheduleVersionConflict = errors.Aborted("working schedule was cha
 var ErrWorkingScheduleSort = errors.InvalidArgument("working schedules sort by name or state only", errors.WithID("storage.working_schedule.sort"))
 
 var (
-	ErrWorkingScheduleActive   = errors.FailedPrecondition("an active working schedule is not deleted; change its state first", errors.WithID("storage.working_schedule.active"))
+	ErrWorkingScheduleActive   = errors.FailedPrecondition("only a draft working schedule is deleted; change its state first", errors.WithID("storage.working_schedule.active"))
 	ErrWorkingScheduleArchived = errors.FailedPrecondition("an archived working schedule is read only", errors.WithID("storage.working_schedule.archived"))
 
 	ErrWorkingScheduleActivationRefused = errors.FailedPrecondition("the schedule breaks the rules of an active schedule", errors.WithID("storage.working_schedule.activation_refused"))
@@ -43,12 +43,12 @@ type WorkingScheduleManager interface {
 	CreateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
 	ReadWorkingSchedule(ctx context.Context, read *options.Read) (*model.WorkingSchedule, error)
 	ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)
-	SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, error)
+	SearchWorkingSchedule(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, error)
 	UpdateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
 	DeleteWorkingSchedule(ctx context.Context, read *options.Read) (int64, error)
 
 	UpdateWorkingScheduleAddAgents(ctx context.Context, read *options.Read, agentIDs []int64) ([]*model.LookupItem, error)
-	UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error)
+	UpdateWorkingScheduleRemoveAgents(ctx context.Context, read *options.Read, agentIDs []int64) error
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error)
 	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
 
@@ -193,7 +193,7 @@ func (w *WorkingSchedule) read(ctx context.Context, node dbsql.Node, read *optio
 		return nil, err
 	}
 
-	items, err := w.search(ctx, node, search.PopulateFromRead(read))
+	items, err := w.search(ctx, node, search.PopulateFromRead(read), nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -209,11 +209,11 @@ func (w *WorkingSchedule) read(ctx context.Context, node dbsql.Node, read *optio
 	return items[0], nil
 }
 
-func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, error) {
-	return w.search(ctx, w.db.StandbyPreferred(), search)
+func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, error) {
+	return w.search(ctx, w.db.StandbyPreferred(), search, teamIDs, states)
 }
 
-func (w *WorkingSchedule) search(ctx context.Context, node dbsql.Node, search *options.Search) ([]*model.WorkingSchedule, error) {
+func (w *WorkingSchedule) search(ctx context.Context, node dbsql.Node, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, error) {
 	columns := []string{fields.Wildcard(model.WorkingSchedule{})}
 	if f := search.Fields(); len(f) > 0 {
 		columns = workingScheduleColumns(f)
@@ -228,6 +228,17 @@ func (w *WorkingSchedule) search(ctx context.Context, node dbsql.Node, search *o
 
 	if ids := search.IDs(); len(ids) > 0 {
 		sb.Where(sb.In("id", builder.ConvertArgs(ids)...))
+	}
+
+	// The view carries the team as a lookup, so the filter goes through the table's key.
+	if len(teamIDs) > 0 {
+		team := builder.Select("id").From(builder.WorkingScheduleTable.Name())
+		team.Where(team.Equal("domain_id", search.User().DomainID), team.In("team_id", builder.ConvertArgs(teamIDs)...))
+		sb.Where(sb.In("id", team))
+	}
+
+	if len(states) > 0 {
+		sb.Where(sb.In("state", builder.ConvertArgs(states)...))
 	}
 
 	order, direction := "created_at", builder.OrderDirectionASC
@@ -385,6 +396,10 @@ func (w *WorkingSchedule) DeleteWorkingSchedule(ctx context.Context, read *optio
 			return err
 		}
 
+		if schedule.State == model.WorkingScheduleStateArchived {
+			return ErrWorkingScheduleArchived
+		}
+
 		if !schedule.State.Deletable() {
 			return ErrWorkingScheduleActive
 		}
@@ -454,8 +469,8 @@ func (w *WorkingSchedule) UpdateWorkingScheduleAddAgents(ctx context.Context, re
 	return out.Agents, nil
 }
 
-func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error) {
-	err := w.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgents(ctx context.Context, read *options.Read, agentIDs []int64) error {
+	return w.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
 		if err := writableAgents(ctx, tx, read); err != nil {
 			return err
 		}
@@ -464,16 +479,11 @@ func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgent(ctx context.Context, 
 		sql, args := db.Where(
 			db.Equal("domain_id", read.User().DomainID),
 			db.Equal("working_schedule_id", read.ID()),
-			db.Equal("agent_id", agentID),
+			db.In("agent_id", builder.ConvertArgs(agentIDs)...),
 		).Build()
 
 		return tx.Primary().Exec(ctx, sql, args...)
 	})
-	if err != nil {
-		return 0, err
-	}
-
-	return agentID, nil
 }
 
 func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error) {

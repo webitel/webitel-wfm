@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
@@ -14,27 +15,26 @@ import (
 type agentsService struct {
 	service.WorkingScheduleManager
 
-	removed int64
+	removed []int64
 }
 
-func (s *agentsService) UpdateWorkingScheduleRemoveAgent(_ context.Context, _ *options.Read, agentID int64) (int64, error) {
-	s.removed = agentID
+func (s *agentsService) UpdateWorkingScheduleRemoveAgents(_ context.Context, _ *options.Read, agentIDs []int64) error {
+	s.removed = agentIDs
 
-	return agentID, nil
+	return nil
 }
 
-func TestRemoveAgentIsServed(t *testing.T) {
+func TestRemoveAgentsIsServed(t *testing.T) {
 	ctx := grpccontext.SetUser(context.Background(), &model.SignedInUser{ID: 1, DomainID: 2})
 	svc := &agentsService{}
 
 	var srv pb.WorkingScheduleServiceServer = NewWorkingSchedule(svc)
 
-	out, err := srv.UpdateWorkingScheduleRemoveAgent(ctx, &pb.UpdateWorkingScheduleRemoveAgentRequest{Id: 3, AgentId: 7})
-	if err != nil {
+	if _, err := srv.UpdateWorkingScheduleRemoveAgents(ctx, &pb.UpdateWorkingScheduleRemoveAgentsRequest{Id: 3, AgentId: []int64{7, 8}}); err != nil {
 		t.Fatal(err)
 	}
 
-	if svc.removed != 7 || out.GetId() != 7 {
-		t.Errorf("removed %d, answered %d; want 7", svc.removed, out.GetId())
+	if !slices.Equal(svc.removed, []int64{7, 8}) {
+		t.Errorf("removed %v, want [7 8]", svc.removed)
 	}
 }

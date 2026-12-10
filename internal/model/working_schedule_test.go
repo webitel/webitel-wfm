@@ -11,9 +11,9 @@ func TestStateRules(t *testing.T) {
 	want := map[WorkingScheduleState][2]bool{
 		WorkingScheduleStateUnspecified: {false, false},
 		WorkingScheduleStateDraft:       {true, true},
-		WorkingScheduleStatePending:     {true, true},
+		WorkingScheduleStatePending:     {true, false},
 		WorkingScheduleStateActive:      {true, false},
-		WorkingScheduleStateArchived:    {false, true},
+		WorkingScheduleStateArchived:    {false, false},
 	}
 
 	for state, w := range want {

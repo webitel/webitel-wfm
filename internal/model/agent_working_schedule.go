@@ -94,10 +94,11 @@ func (a *AgentScheduleShift) MarshalProto() *pb.AgentScheduleShift {
 
 // AgentSchedule is a calendar cell: one working date of an agent.
 type AgentSchedule struct {
-	Date    pgtype.Date           `json:"date"`
-	Locked  bool                  `json:"locked"`
-	Absence *AgentAbsenceType     `json:"absence"`
-	Shifts  []*AgentScheduleShift `json:"shifts"`
+	Date      pgtype.Date           `json:"date"`
+	Locked    bool                  `json:"locked"`
+	Absence   *AgentAbsenceType     `json:"absence"`
+	AbsenceID int64                 `json:"absence_id"`
+	Shifts    []*AgentScheduleShift `json:"shifts"`
 }
 
 func (a *AgentSchedule) MarshalProto() *pb.AgentSchedule {
@@ -106,7 +107,7 @@ func (a *AgentSchedule) MarshalProto() *pb.AgentSchedule {
 		shifts = append(shifts, shift.MarshalProto())
 	}
 
-	out := &pb.AgentSchedule{Date: DateMillis(a.Date), Locked: a.Locked, Shifts: shifts}
+	out := &pb.AgentSchedule{Date: DateMillis(a.Date), Locked: a.Locked, AbsenceId: a.AbsenceID, Shifts: shifts}
 	if a.Absence != nil {
 		out.Absence = pb.AbsenceType(*a.Absence)
 	}

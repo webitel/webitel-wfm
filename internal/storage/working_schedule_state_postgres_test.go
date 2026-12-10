@@ -45,10 +45,12 @@ func TestDeleteWorkingScheduleOnPostgres(t *testing.T) {
 		}
 	}
 
-	for _, id := range []int64{1, 4} {
-		if got, err := s.DeleteWorkingSchedule(ctx, readOf(t, ctx, id)); err != nil || got != id {
-			t.Errorf("schedule %d: deleted %d, %v", id, got, err)
-		}
+	if _, err := s.DeleteWorkingSchedule(ctx, readOf(t, ctx, 4)); !errors.Is(err, ErrWorkingScheduleArchived) {
+		t.Errorf("archived: %v, want %v", err, ErrWorkingScheduleArchived)
+	}
+
+	if got, err := s.DeleteWorkingSchedule(ctx, readOf(t, ctx, 1)); err != nil || got != 1 {
+		t.Errorf("draft: deleted %d, %v", got, err)
 	}
 
 	var left []int64
@@ -56,7 +58,7 @@ func TestDeleteWorkingScheduleOnPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := []int64{2, 3, 5}; !slices.Equal(left, want) {
+	if want := []int64{2, 3, 4, 5}; !slices.Equal(left, want) {
 		t.Errorf("schedules left %v, want %v", left, want)
 	}
 
@@ -86,7 +88,7 @@ func TestArchivedScheduleKeepsItsAgentsOnPostgres(t *testing.T) {
 		t.Errorf("add: %v, want %v", err, ErrWorkingScheduleArchived)
 	}
 
-	if _, err := s.UpdateWorkingScheduleRemoveAgent(ctx, readOf(t, ctx, 4), 1); !errors.Is(err, ErrWorkingScheduleArchived) {
+	if err := s.UpdateWorkingScheduleRemoveAgents(ctx, readOf(t, ctx, 4), []int64{1}); !errors.Is(err, ErrWorkingScheduleArchived) {
 		t.Errorf("remove: %v, want %v", err, ErrWorkingScheduleArchived)
 	}
 
@@ -105,7 +107,7 @@ func TestArchivedScheduleKeepsItsAgentsOnPostgres(t *testing.T) {
 			t.Fatalf("add to schedule %d: %v, %v: the read-back misses the agent just added", id, agents, err)
 		}
 
-		if _, err := s.UpdateWorkingScheduleRemoveAgent(ctx, readOf(t, ctx, id), 3); err != nil {
+		if err := s.UpdateWorkingScheduleRemoveAgents(ctx, readOf(t, ctx, id), []int64{3}); err != nil {
 			t.Fatalf("remove from schedule %d: %v", id, err)
 		}
 	}
@@ -136,11 +138,9 @@ func TestScheduleWritesWaitForAStateChangeOnPostgres(t *testing.T) {
 			},
 		},
 		{
-			name: "archiving then remove agent", state: 4, want: ErrWorkingScheduleArchived,
+			name: "archiving then remove agents", state: 4, want: ErrWorkingScheduleArchived,
 			write: func(s *WorkingSchedule, ctx context.Context, read *options.Read) error {
-				_, err := s.UpdateWorkingScheduleRemoveAgent(ctx, read, 1)
-
-				return err
+				return s.UpdateWorkingScheduleRemoveAgents(ctx, read, []int64{1})
 			},
 		},
 	}
