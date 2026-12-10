@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	gogrpc "buf.build/gen/go/webitel/engine/grpc/go/_gogrpc"
 	enginepb "buf.build/gen/go/webitel/engine/protocolbuffers/go"
@@ -44,6 +46,10 @@ func (f *fakeEngine) SearchAgent(context.Context, *enginepb.SearchAgentRequest) 
 }
 
 func (f *fakeEngine) ReadAgentTeam(context.Context, *enginepb.ReadAgentTeamRequest) (*enginepb.AgentTeam, error) {
+	if f.team == nil {
+		return nil, status.Error(codes.NotFound, "team not found")
+	}
+
 	return f.team, nil
 }
 

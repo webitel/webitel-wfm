@@ -513,10 +513,15 @@ func (x *DeleteForecastCalculationResponse) GetId() int64 {
 }
 
 type ExecuteForecastCalculationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	TeamId        int64                  `protobuf:"varint,3,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	ForecastData  *FilterBetween         `protobuf:"bytes,2,opt,name=forecast_data,json=forecastData,proto3" json:"forecast_data,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The form as it is; only procedure and args are used.
+	Item   *ForecastCalculation `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	TeamId int64                `protobuf:"varint,2,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	Date   *DateRange           `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	// IANA name, such as "Europe/Kyiv".
+	TimeZone string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// How many hours to return; 20 when absent.
+	Size          *int32 `protobuf:"varint,5,opt,name=size,proto3,oneof" json:"size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,11 +556,11 @@ func (*ExecuteForecastCalculationRequest) Descriptor() ([]byte, []int) {
 	return file_forecast_calculation_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *ExecuteForecastCalculationRequest) GetId() int64 {
+func (x *ExecuteForecastCalculationRequest) GetItem() *ForecastCalculation {
 	if x != nil {
-		return x.Id
+		return x.Item
 	}
-	return 0
+	return nil
 }
 
 func (x *ExecuteForecastCalculationRequest) GetTeamId() int64 {
@@ -565,16 +570,33 @@ func (x *ExecuteForecastCalculationRequest) GetTeamId() int64 {
 	return 0
 }
 
-func (x *ExecuteForecastCalculationRequest) GetForecastData() *FilterBetween {
+func (x *ExecuteForecastCalculationRequest) GetDate() *DateRange {
 	if x != nil {
-		return x.ForecastData
+		return x.Date
 	}
 	return nil
 }
 
+func (x *ExecuteForecastCalculationRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ExecuteForecastCalculationRequest) GetSize() int32 {
+	if x != nil && x.Size != nil {
+		return *x.Size
+	}
+	return 0
+}
+
 type ExecuteForecastCalculationResponse struct {
-	state         protoimpl.MessageState                         `protogen:"open.v1"`
-	Items         []*ExecuteForecastCalculationResponse_Forecast `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first size hours, in time order; date is the day in time_zone.
+	Items []*ForecastHour `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// All the hours the procedure returned.
+	Total         int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -609,11 +631,18 @@ func (*ExecuteForecastCalculationResponse) Descriptor() ([]byte, []int) {
 	return file_forecast_calculation_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *ExecuteForecastCalculationResponse) GetItems() []*ExecuteForecastCalculationResponse_Forecast {
+func (x *ExecuteForecastCalculationResponse) GetItems() []*ForecastHour {
 	if x != nil {
 		return x.Items
 	}
 	return nil
+}
+
+func (x *ExecuteForecastCalculationResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type ForecastCalculation struct {
@@ -732,63 +761,11 @@ func (x *ForecastCalculation) GetArgs() []string {
 	return nil
 }
 
-type ExecuteForecastCalculationResponse_Forecast struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Timestamp     int64                  `protobuf:"varint,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
-	Agents        int64                  `protobuf:"varint,2,opt,name=agents,proto3" json:"agents,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ExecuteForecastCalculationResponse_Forecast) Reset() {
-	*x = ExecuteForecastCalculationResponse_Forecast{}
-	mi := &file_forecast_calculation_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ExecuteForecastCalculationResponse_Forecast) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ExecuteForecastCalculationResponse_Forecast) ProtoMessage() {}
-
-func (x *ExecuteForecastCalculationResponse_Forecast) ProtoReflect() protoreflect.Message {
-	mi := &file_forecast_calculation_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ExecuteForecastCalculationResponse_Forecast.ProtoReflect.Descriptor instead.
-func (*ExecuteForecastCalculationResponse_Forecast) Descriptor() ([]byte, []int) {
-	return file_forecast_calculation_proto_rawDescGZIP(), []int{11, 0}
-}
-
-func (x *ExecuteForecastCalculationResponse_Forecast) GetTimestamp() int64 {
-	if x != nil {
-		return x.Timestamp
-	}
-	return 0
-}
-
-func (x *ExecuteForecastCalculationResponse_Forecast) GetAgents() int64 {
-	if x != nil {
-		return x.Agents
-	}
-	return 0
-}
-
 var File_forecast_calculation_proto protoreflect.FileDescriptor
 
 const file_forecast_calculation_proto_rawDesc = "" +
 	"\n" +
-	"\x1aforecast_calculation.proto\x12\x03wfm\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1aproto/webitel/option.proto\x1a\flookup.proto\x1a\ffilter.proto\"X\n" +
+	"\x1aforecast_calculation.proto\x12\x03wfm\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1aproto/webitel/option.proto\x1a\flookup.proto\x1a\ffilter.proto\x1a\x16working_schedule.proto\"X\n" +
 	" CreateForecastCalculationRequest\x124\n" +
 	"\x04item\x18\x01 \x01(\v2\x18.wfm.ForecastCalculationB\x06\xbaH\x03\xc8\x01\x01R\x04item\"Q\n" +
 	"!CreateForecastCalculationResponse\x12,\n" +
@@ -829,17 +806,18 @@ const file_forecast_calculation_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03B\n" +
 	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\"3\n" +
 	"!DeleteForecastCalculationResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\x91\x01\n" +
-	"!ExecuteForecastCalculationRequest\x12\x1a\n" +
-	"\x02id\x18\x01 \x01(\x03B\n" +
-	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\x12\x17\n" +
-	"\ateam_id\x18\x03 \x01(\x03R\x06teamId\x127\n" +
-	"\rforecast_data\x18\x02 \x01(\v2\x12.wfm.FilterBetweenR\fforecastData\"\xae\x01\n" +
-	"\"ExecuteForecastCalculationResponse\x12F\n" +
-	"\x05items\x18\x01 \x03(\v20.wfm.ExecuteForecastCalculationResponse.ForecastR\x05items\x1a@\n" +
-	"\bForecast\x12\x1c\n" +
-	"\ttimestamp\x18\x01 \x01(\x03R\ttimestamp\x12\x16\n" +
-	"\x06agents\x18\x02 \x01(\x03R\x06agents\"\xa9\x04\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\xfb\x01\n" +
+	"!ExecuteForecastCalculationRequest\x124\n" +
+	"\x04item\x18\x01 \x01(\v2\x18.wfm.ForecastCalculationB\x06\xbaH\x03\xc8\x01\x01R\x04item\x12 \n" +
+	"\ateam_id\x18\x02 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x06teamId\x12*\n" +
+	"\x04date\x18\x03 \x01(\v2\x0e.wfm.DateRangeB\x06\xbaH\x03\xc8\x01\x01R\x04date\x12$\n" +
+	"\ttime_zone\x18\x04 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\btimeZone\x12#\n" +
+	"\x04size\x18\x05 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x90N \x00H\x00R\x04size\x88\x01\x01B\a\n" +
+	"\x05_size\"c\n" +
+	"\"ExecuteForecastCalculationResponse\x12'\n" +
+	"\x05items\x18\x01 \x03(\v2\x11.wfm.ForecastHourR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xa9\x04\n" +
 	"\x13ForecastCalculation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\x03R\bdomainId\x12\x1d\n" +
@@ -859,14 +837,14 @@ const file_forecast_calculation_proto_rawDesc = "" +
 	"\x04args\x18\n" +
 	" \x03(\tB\r\xbaH\n" +
 	"\xc8\x01\x01\x92\x01\x04\b\x03\x18\x01R\x04argsB\x0e\n" +
-	"\f_description2\xf9\a\n" +
+	"\f_description2\xf7\a\n" +
 	"\x1aForecastCalculationService\x12\x9c\x01\n" +
 	"\x19CreateForecastCalculation\x12%.wfm.CreateForecastCalculationRequest\x1a&.wfm.CreateForecastCalculationResponse\"0\x90\xb5\x18\x00\x82\xd3\xe4\x93\x02&:\x01*\"!/wfm/lookups/forecast_calculation\x12\x98\x01\n" +
 	"\x17ReadForecastCalculation\x12#.wfm.ReadForecastCalculationRequest\x1a$.wfm.ReadForecastCalculationResponse\"2\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02(\x12&/wfm/lookups/forecast_calculation/{id}\x12\x99\x01\n" +
 	"\x19SearchForecastCalculation\x12%.wfm.SearchForecastCalculationRequest\x1a&.wfm.SearchForecastCalculationResponse\"-\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02#\x12!/wfm/lookups/forecast_calculation\x12\xa6\x01\n" +
 	"\x19UpdateForecastCalculation\x12%.wfm.UpdateForecastCalculationRequest\x1a&.wfm.UpdateForecastCalculationResponse\":\x90\xb5\x18\x02\x82\xd3\xe4\x93\x020:\x01*\x1a+/wfm/lookups/forecast_calculation/{item.id}\x12\x9e\x01\n" +
-	"\x19DeleteForecastCalculation\x12%.wfm.DeleteForecastCalculationRequest\x1a&.wfm.DeleteForecastCalculationResponse\"2\x90\xb5\x18\x03\x82\xd3\xe4\x93\x02(*&/wfm/lookups/forecast_calculation/{id}\x12\xa9\x01\n" +
-	"\x1aExecuteForecastCalculation\x12&.wfm.ExecuteForecastCalculationRequest\x1a'.wfm.ExecuteForecastCalculationResponse\":\x90\xb5\x18\x01\x82\xd3\xe4\x93\x020\x12./wfm/lookups/forecast_calculation/{id}/execute\x1a\x0f\x8a\xb5\x18\vwfm_lookupsB#Z!github.com/webitel/protos/wfm;wfmb\x06proto3"
+	"\x19DeleteForecastCalculation\x12%.wfm.DeleteForecastCalculationRequest\x1a&.wfm.DeleteForecastCalculationResponse\"2\x90\xb5\x18\x03\x82\xd3\xe4\x93\x02(*&/wfm/lookups/forecast_calculation/{id}\x12\xa7\x01\n" +
+	"\x1aExecuteForecastCalculation\x12&.wfm.ExecuteForecastCalculationRequest\x1a'.wfm.ExecuteForecastCalculationResponse\"8\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02.:\x01*\")/wfm/lookups/forecast_calculation/execute\x1a\x0f\x8a\xb5\x18\vwfm_lookupsB#Z!github.com/webitel/protos/wfm;wfmb\x06proto3"
 
 var (
 	file_forecast_calculation_proto_rawDescOnce sync.Once
@@ -880,24 +858,24 @@ func file_forecast_calculation_proto_rawDescGZIP() []byte {
 	return file_forecast_calculation_proto_rawDescData
 }
 
-var file_forecast_calculation_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_forecast_calculation_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_forecast_calculation_proto_goTypes = []any{
-	(*CreateForecastCalculationRequest)(nil),            // 0: wfm.CreateForecastCalculationRequest
-	(*CreateForecastCalculationResponse)(nil),           // 1: wfm.CreateForecastCalculationResponse
-	(*ReadForecastCalculationRequest)(nil),              // 2: wfm.ReadForecastCalculationRequest
-	(*ReadForecastCalculationResponse)(nil),             // 3: wfm.ReadForecastCalculationResponse
-	(*SearchForecastCalculationRequest)(nil),            // 4: wfm.SearchForecastCalculationRequest
-	(*SearchForecastCalculationResponse)(nil),           // 5: wfm.SearchForecastCalculationResponse
-	(*UpdateForecastCalculationRequest)(nil),            // 6: wfm.UpdateForecastCalculationRequest
-	(*UpdateForecastCalculationResponse)(nil),           // 7: wfm.UpdateForecastCalculationResponse
-	(*DeleteForecastCalculationRequest)(nil),            // 8: wfm.DeleteForecastCalculationRequest
-	(*DeleteForecastCalculationResponse)(nil),           // 9: wfm.DeleteForecastCalculationResponse
-	(*ExecuteForecastCalculationRequest)(nil),           // 10: wfm.ExecuteForecastCalculationRequest
-	(*ExecuteForecastCalculationResponse)(nil),          // 11: wfm.ExecuteForecastCalculationResponse
-	(*ForecastCalculation)(nil),                         // 12: wfm.ForecastCalculation
-	(*ExecuteForecastCalculationResponse_Forecast)(nil), // 13: wfm.ExecuteForecastCalculationResponse.Forecast
-	(*FilterBetween)(nil),                               // 14: wfm.FilterBetween
-	(*LookupEntity)(nil),                                // 15: wfm.LookupEntity
+	(*CreateForecastCalculationRequest)(nil),   // 0: wfm.CreateForecastCalculationRequest
+	(*CreateForecastCalculationResponse)(nil),  // 1: wfm.CreateForecastCalculationResponse
+	(*ReadForecastCalculationRequest)(nil),     // 2: wfm.ReadForecastCalculationRequest
+	(*ReadForecastCalculationResponse)(nil),    // 3: wfm.ReadForecastCalculationResponse
+	(*SearchForecastCalculationRequest)(nil),   // 4: wfm.SearchForecastCalculationRequest
+	(*SearchForecastCalculationResponse)(nil),  // 5: wfm.SearchForecastCalculationResponse
+	(*UpdateForecastCalculationRequest)(nil),   // 6: wfm.UpdateForecastCalculationRequest
+	(*UpdateForecastCalculationResponse)(nil),  // 7: wfm.UpdateForecastCalculationResponse
+	(*DeleteForecastCalculationRequest)(nil),   // 8: wfm.DeleteForecastCalculationRequest
+	(*DeleteForecastCalculationResponse)(nil),  // 9: wfm.DeleteForecastCalculationResponse
+	(*ExecuteForecastCalculationRequest)(nil),  // 10: wfm.ExecuteForecastCalculationRequest
+	(*ExecuteForecastCalculationResponse)(nil), // 11: wfm.ExecuteForecastCalculationResponse
+	(*ForecastCalculation)(nil),                // 12: wfm.ForecastCalculation
+	(*DateRange)(nil),                          // 13: wfm.DateRange
+	(*ForecastHour)(nil),                       // 14: wfm.ForecastHour
+	(*LookupEntity)(nil),                       // 15: wfm.LookupEntity
 }
 var file_forecast_calculation_proto_depIdxs = []int32{
 	12, // 0: wfm.CreateForecastCalculationRequest.item:type_name -> wfm.ForecastCalculation
@@ -906,27 +884,28 @@ var file_forecast_calculation_proto_depIdxs = []int32{
 	12, // 3: wfm.SearchForecastCalculationResponse.items:type_name -> wfm.ForecastCalculation
 	12, // 4: wfm.UpdateForecastCalculationRequest.item:type_name -> wfm.ForecastCalculation
 	12, // 5: wfm.UpdateForecastCalculationResponse.item:type_name -> wfm.ForecastCalculation
-	14, // 6: wfm.ExecuteForecastCalculationRequest.forecast_data:type_name -> wfm.FilterBetween
-	13, // 7: wfm.ExecuteForecastCalculationResponse.items:type_name -> wfm.ExecuteForecastCalculationResponse.Forecast
-	15, // 8: wfm.ForecastCalculation.created_by:type_name -> wfm.LookupEntity
-	15, // 9: wfm.ForecastCalculation.updated_by:type_name -> wfm.LookupEntity
-	0,  // 10: wfm.ForecastCalculationService.CreateForecastCalculation:input_type -> wfm.CreateForecastCalculationRequest
-	2,  // 11: wfm.ForecastCalculationService.ReadForecastCalculation:input_type -> wfm.ReadForecastCalculationRequest
-	4,  // 12: wfm.ForecastCalculationService.SearchForecastCalculation:input_type -> wfm.SearchForecastCalculationRequest
-	6,  // 13: wfm.ForecastCalculationService.UpdateForecastCalculation:input_type -> wfm.UpdateForecastCalculationRequest
-	8,  // 14: wfm.ForecastCalculationService.DeleteForecastCalculation:input_type -> wfm.DeleteForecastCalculationRequest
-	10, // 15: wfm.ForecastCalculationService.ExecuteForecastCalculation:input_type -> wfm.ExecuteForecastCalculationRequest
-	1,  // 16: wfm.ForecastCalculationService.CreateForecastCalculation:output_type -> wfm.CreateForecastCalculationResponse
-	3,  // 17: wfm.ForecastCalculationService.ReadForecastCalculation:output_type -> wfm.ReadForecastCalculationResponse
-	5,  // 18: wfm.ForecastCalculationService.SearchForecastCalculation:output_type -> wfm.SearchForecastCalculationResponse
-	7,  // 19: wfm.ForecastCalculationService.UpdateForecastCalculation:output_type -> wfm.UpdateForecastCalculationResponse
-	9,  // 20: wfm.ForecastCalculationService.DeleteForecastCalculation:output_type -> wfm.DeleteForecastCalculationResponse
-	11, // 21: wfm.ForecastCalculationService.ExecuteForecastCalculation:output_type -> wfm.ExecuteForecastCalculationResponse
-	16, // [16:22] is the sub-list for method output_type
-	10, // [10:16] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	12, // 6: wfm.ExecuteForecastCalculationRequest.item:type_name -> wfm.ForecastCalculation
+	13, // 7: wfm.ExecuteForecastCalculationRequest.date:type_name -> wfm.DateRange
+	14, // 8: wfm.ExecuteForecastCalculationResponse.items:type_name -> wfm.ForecastHour
+	15, // 9: wfm.ForecastCalculation.created_by:type_name -> wfm.LookupEntity
+	15, // 10: wfm.ForecastCalculation.updated_by:type_name -> wfm.LookupEntity
+	0,  // 11: wfm.ForecastCalculationService.CreateForecastCalculation:input_type -> wfm.CreateForecastCalculationRequest
+	2,  // 12: wfm.ForecastCalculationService.ReadForecastCalculation:input_type -> wfm.ReadForecastCalculationRequest
+	4,  // 13: wfm.ForecastCalculationService.SearchForecastCalculation:input_type -> wfm.SearchForecastCalculationRequest
+	6,  // 14: wfm.ForecastCalculationService.UpdateForecastCalculation:input_type -> wfm.UpdateForecastCalculationRequest
+	8,  // 15: wfm.ForecastCalculationService.DeleteForecastCalculation:input_type -> wfm.DeleteForecastCalculationRequest
+	10, // 16: wfm.ForecastCalculationService.ExecuteForecastCalculation:input_type -> wfm.ExecuteForecastCalculationRequest
+	1,  // 17: wfm.ForecastCalculationService.CreateForecastCalculation:output_type -> wfm.CreateForecastCalculationResponse
+	3,  // 18: wfm.ForecastCalculationService.ReadForecastCalculation:output_type -> wfm.ReadForecastCalculationResponse
+	5,  // 19: wfm.ForecastCalculationService.SearchForecastCalculation:output_type -> wfm.SearchForecastCalculationResponse
+	7,  // 20: wfm.ForecastCalculationService.UpdateForecastCalculation:output_type -> wfm.UpdateForecastCalculationResponse
+	9,  // 21: wfm.ForecastCalculationService.DeleteForecastCalculation:output_type -> wfm.DeleteForecastCalculationResponse
+	11, // 22: wfm.ForecastCalculationService.ExecuteForecastCalculation:output_type -> wfm.ExecuteForecastCalculationResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_forecast_calculation_proto_init() }
@@ -936,7 +915,9 @@ func file_forecast_calculation_proto_init() {
 	}
 	file_lookup_proto_init()
 	file_filter_proto_init()
+	file_working_schedule_proto_init()
 	file_forecast_calculation_proto_msgTypes[4].OneofWrappers = []any{}
+	file_forecast_calculation_proto_msgTypes[10].OneofWrappers = []any{}
 	file_forecast_calculation_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -944,7 +925,7 @@ func file_forecast_calculation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_forecast_calculation_proto_rawDesc), len(file_forecast_calculation_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

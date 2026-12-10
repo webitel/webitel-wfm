@@ -1,7 +1,9 @@
 package service
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -9,9 +11,13 @@ import (
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
+	"github.com/webitel/webitel-wfm/infra/webitel/engine"
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/storage"
 )
+
+// forecastPreviewSize is how many hours Execute gives when the request does not say.
+const forecastPreviewSize = 20
 
 var (
 	ErrForecastCalculationEmptyTime      = errors.FailedPrecondition("forecast calculation procedure returned a row without a finite time", errors.WithID("service.forecast_calculation.empty_time"))
@@ -19,6 +25,7 @@ var (
 	ErrForecastCalculationNegativeAgents = errors.FailedPrecondition("forecast calculation procedure returned a negative number of agents", errors.WithID("service.forecast_calculation.negative_agents"))
 	ErrForecastCalculationHour           = errors.FailedPrecondition("forecast calculation procedure returned a time that is not the start of an hour of the period in its time zone", errors.WithID("service.forecast_calculation.hour"))
 	ErrForecastCalculationDuplicateHour  = errors.FailedPrecondition("forecast calculation procedure returned an hour twice", errors.WithID("service.forecast_calculation.duplicate_hour"))
+	ErrForecastCalculationTimeZone       = errors.InvalidArgument("invalid input: unknown time zone", errors.WithID("service.forecast_calculation.time_zone"))
 )
 
 type ForecastCalculationManager interface {
@@ -28,15 +35,18 @@ type ForecastCalculationManager interface {
 	UpdateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error)
 	DeleteForecastCalculation(ctx context.Context, user *model.SignedInUser, id int64) (int64, error)
 
-	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error)
+	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error)
+	PreviewForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, date *model.FilterBetween, timeZone string, size int) ([]*model.ForecastCalculationResult, int, error)
 }
 type ForecastCalculation struct {
 	storage storage.ForecastCalculationManager
+	engine  *engine.Client
 }
 
-func NewForecastCalculation(svc storage.ForecastCalculationManager) *ForecastCalculation {
+func NewForecastCalculation(svc storage.ForecastCalculationManager, engine *engine.Client) *ForecastCalculation {
 	return &ForecastCalculation{
 		storage: svc,
+		engine:  engine,
 	}
 }
 
@@ -87,9 +97,31 @@ func (f *ForecastCalculation) DeleteForecastCalculation(ctx context.Context, use
 	return out, nil
 }
 
-// ExecuteForecastCalculation runs the procedure for the period [forecast.From, forecast.To) and gives its hours in zone.
-func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error) {
-	out, err := f.storage.ExecuteForecastCalculation(ctx, user, id, teamID, forecast, zone)
+// PreviewForecastCalculation runs the procedure of a form, saved or not, over the days of date in timeZone and gives
+// the first size hours and how many there are.
+func (f *ForecastCalculation) PreviewForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, date *model.FilterBetween, timeZone string, size int) ([]*model.ForecastCalculationResult, int, error) {
+	zone, err := time.LoadLocation(timeZone)
+	if err != nil {
+		return nil, 0, errors.Wrap(ErrForecastCalculationTimeZone, errors.WithCause(err), errors.WithValue("time_zone", timeZone))
+	}
+
+	// Read as the caller, so a team of another domain is not found.
+	if _, err := f.engine.TeamService().Team(ctx, teamID); err != nil {
+		return nil, 0, err
+	}
+
+	out, err := f.ExecuteForecastCalculation(ctx, user, item, teamID, dayBounds(date, zone), zone)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return out[:min(cmp.Or(size, forecastPreviewSize), len(out))], len(out), nil
+}
+
+// ExecuteForecastCalculation runs the procedure for the period [forecast.From, forecast.To) and gives its hours in zone,
+// in time order.
+func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error) {
+	out, err := f.storage.ExecuteForecastCalculation(ctx, user, item, teamID, forecast, zone)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +147,8 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 		hours[at.Unix()] = true
 		i.Timestamp.Time = at
 	}
+
+	slices.SortFunc(out, func(a, b *model.ForecastCalculationResult) int { return a.Timestamp.Time.Compare(b.Timestamp.Time) })
 
 	return out, nil
 }

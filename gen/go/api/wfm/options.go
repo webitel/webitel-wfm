@@ -254,8 +254,8 @@ var WebitelAPI = WebitelServicesInfo{
 				Output: "ExecuteForecastCalculationResponse",
 				HttpBindings: []*HttpBinding{
 					{
-						Path:   "/wfm/lookups/forecast_calculation/{id}/execute",
-						Method: "GET",
+						Path:   "/wfm/lookups/forecast_calculation/execute",
+						Method: "POST",
 					},
 				},
 			},

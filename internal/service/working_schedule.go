@@ -138,13 +138,9 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 		return nil, err
 	}
 
-	// The days in the calendar's zone: from the first midnight to the one after the last day.
-	bounds := &model.FilterBetween{
-		From: pgtype.Timestamp{Time: dayStart(date.From.Time, zone), Valid: true},
-		To:   pgtype.Timestamp{Time: dayStart(date.To.Time.AddDate(0, 0, 1), zone), Valid: true},
-	}
+	item := &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: team.GetForecastCalculation().GetId()}}
 
-	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), team.GetForecastCalculation().GetId(), team.GetId(), bounds, zone)
+	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), item, team.GetId(), dayBounds(date, zone), zone)
 	if err != nil {
 		return nil, err
 	}
@@ -181,6 +177,14 @@ func schedulePeriod(ws *model.WorkingSchedule, date *model.FilterBetween) error 
 	}
 
 	return nil
+}
+
+// dayBounds are the days of date in zone: from the first midnight to the one after the last day.
+func dayBounds(date *model.FilterBetween, zone *time.Location) *model.FilterBetween {
+	return &model.FilterBetween{
+		From: pgtype.Timestamp{Time: dayStart(date.From.Time, zone), Valid: true},
+		To:   pgtype.Timestamp{Time: dayStart(date.To.Time.AddDate(0, 0, 1), zone), Valid: true},
+	}
 }
 
 // dayStart is the first moment of day's date in zone. Where the clock skips midnight, time.Date may give the hour
