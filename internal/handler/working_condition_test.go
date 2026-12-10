@@ -27,6 +27,9 @@ func TestValidatorTakesLookupBounds(t *testing.T) {
 	pauses := func(minutes int64) *pb.PauseTemplate {
 		return &pb.PauseTemplate{Name: "pauses", Causes: []*pb.PauseTemplateCause{{Duration: &minutes}}}
 	}
+	shifts := func(start, end int32) *pb.ShiftTemplate {
+		return &pb.ShiftTemplate{Name: "shifts", Times: []*pb.ShiftTemplateTime{{Start: start, End: end}}}
+	}
 
 	for name, tc := range map[string]struct {
 		msg proto.Message
@@ -52,6 +55,12 @@ func TestValidatorTakesLookupBounds(t *testing.T) {
 		"a template pause of 0":        {msg: pauses(0), ok: true},
 		"a template pause of a day":    {msg: pauses(1440), ok: true},
 		"a template pause over a day":  {msg: pauses(1441)},
+		"a day shift":                  {msg: shifts(540, 1080), ok: true},
+		"a night shift":                {msg: shifts(1320, 360), ok: true},
+		"a shift to midnight":          {msg: shifts(1080, 0), ok: true},
+		"a whole day":                  {msg: shifts(0, 1440), ok: true},
+		"a shift with no length":       {msg: shifts(540, 540)},
+		"a start at the next midnight": {msg: shifts(1440, 0)},
 	} {
 		// A refusal is a validation error; a runtime error of a rule would reach the client as a server error.
 		var verr *protovalidate.ValidationError

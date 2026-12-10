@@ -395,7 +395,8 @@
           "type": "integer",
           "format": "int32"
         }
-      }
+      },
+      "description": "Minutes from midnight; an end before the start crosses midnight."
     },
     "wfmUpdateShiftTemplateResponse": {
       "type": "object",
