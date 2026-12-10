@@ -3,8 +3,6 @@ package handler
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
-
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 	"github.com/webitel/webitel-go-kit/pkg/etag"
 
@@ -75,16 +73,7 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, req *
 		return nil, err
 	}
 
-	out := make([]*pb.ForecastHour, 0, len(items))
-	for _, i := range items {
-		out = append(out, &pb.ForecastHour{
-			Date:    model.DateMillis(pgtype.Date{Time: i.Timestamp.Time, Valid: true}),
-			StartAt: i.Timestamp.Time.UnixMilli(),
-			Agents:  *i.Agents,
-		})
-	}
-
-	return &pb.ReadWorkingScheduleForecastResponse{Items: out}, nil
+	return &pb.ReadWorkingScheduleForecastResponse{Items: marshalForecastHoursProto(items)}, nil
 }
 
 func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, req *pb.ReadWorkingSchedulePlannedRequest) (*pb.ReadWorkingSchedulePlannedResponse, error) {

@@ -83,11 +83,16 @@ type forecastStore struct {
 
 	rows   []*model.ForecastCalculationResult
 	period *model.FilterBetween
+	item   *model.ForecastCalculation
 }
 
-func (f forecastStore) ExecuteForecastCalculation(_ context.Context, _ *model.SignedInUser, _, _ int64, period *model.FilterBetween, _ *time.Location) ([]*model.ForecastCalculationResult, error) {
+func (f forecastStore) ExecuteForecastCalculation(_ context.Context, _ *model.SignedInUser, item *model.ForecastCalculation, _ int64, period *model.FilterBetween, _ *time.Location) ([]*model.ForecastCalculationResult, error) {
 	if f.period != nil {
 		*f.period = *period
+	}
+
+	if f.item != nil {
+		*f.item = *item
 	}
 
 	return f.rows, nil
@@ -108,7 +113,7 @@ func readWorkingScheduleForecast(t *testing.T, rows ...*model.ForecastCalculatio
 	}
 
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team", ForecastCalculation: &enginepb.Lookup{Id: 3}}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: rows}))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: rows}, nil))
 
 	return svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{})
 }
@@ -207,7 +212,7 @@ func TestReadWorkingScheduleForecastWithoutCalculation(t *testing.T) {
 
 	agents := int32(4)
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team"}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: []*model.ForecastCalculationResult{forecastRow(&agents)}}))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: []*model.ForecastCalculationResult{forecastRow(&agents)}}, nil))
 
 	if out, err := svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{}); err != nil || len(out) > 0 {
 		t.Errorf("forecast = %v, %v; want no hours", out, err)
@@ -227,7 +232,7 @@ func TestReadWorkingScheduleForecastDefaultPeriod(t *testing.T) {
 	var got model.FilterBetween
 
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team", ForecastCalculation: &enginepb.Lookup{Id: 3}}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{period: &got}))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{period: &got}, nil))
 
 	if _, err := svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{}); err != nil {
 		t.Fatal(err)
@@ -282,7 +287,7 @@ func TestForecastOffTheContractIsRejected(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx, user := signedIn()
 
-			_, err := NewForecastCalculation(forecastStore{rows: c.rows}).ExecuteForecastCalculation(ctx, user, 3, 5, period, zone)
+			_, err := NewForecastCalculation(forecastStore{rows: c.rows}, nil).ExecuteForecastCalculation(ctx, user, &model.ForecastCalculation{Procedure: "wfm.fc"}, 5, period, zone)
 			if !errors.Is(err, c.want) || errors.ID(err) != errors.ID(c.want) {
 				t.Fatalf("err = %v, want %v", err, c.want)
 			}

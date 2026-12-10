@@ -597,6 +597,40 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /wfm/lookups/forecast_calculation/execute:
+        post:
+            tags:
+                - ForecastCalculationService
+            description: |-
+                Runs the procedure of a form, saved or not, to check what it returns. The first argument is
+                 always the caller's domain id, which the form cannot set, and the procedure must filter by it.
+                 The form's arguments follow in their order: $__teamId() - team_id; $__timeFrom() and
+                 $__timeTo() - the start of the first day of date and the start of the day after the last one,
+                 in time_zone; $__timezone() - time_zone; any other argument as text. team_id is read as the
+                 caller, so a team of another domain is not found. Refusals:
+                 storage.forecast_calculation.procedure (404) and procedure_ambiguous - no or several such functions in schema wfm; timeout, read_only,
+                 too_many_rows (more than 10000 hours) - the procedure ran too long, wrote or returned too
+                 much; busy (503) - no free connection to the forecast database.
+            operationId: ForecastCalculationService_ExecuteForecastCalculation
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ExecuteForecastCalculationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ExecuteForecastCalculationResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /wfm/lookups/forecast_calculation/{id}:
         get:
             tags:
@@ -644,42 +678,6 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/DeleteForecastCalculationResponse'
-                default:
-                    description: Default error response
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/Status'
-    /wfm/lookups/forecast_calculation/{id}/execute:
-        get:
-            tags:
-                - ForecastCalculationService
-            operationId: ForecastCalculationService_ExecuteForecastCalculation
-            parameters:
-                - name: id
-                  in: path
-                  required: true
-                  schema:
-                    type: string
-                - name: teamId
-                  in: query
-                  schema:
-                    type: string
-                - name: forecastData.from
-                  in: query
-                  schema:
-                    type: string
-                - name: forecastData.to
-                  in: query
-                  schema:
-                    type: string
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/ExecuteForecastCalculationResponse'
                 default:
                     description: Default error response
                     content:
@@ -1944,20 +1942,35 @@ components:
                 endAt:
                     type: string
             description: DeletedShift is a shift an absence deleted.
+        ExecuteForecastCalculationRequest:
+            type: object
+            properties:
+                item:
+                    allOf:
+                        - $ref: '#/components/schemas/ForecastCalculation'
+                    description: The form as it is; only procedure and args are used.
+                teamId:
+                    type: string
+                date:
+                    $ref: '#/components/schemas/DateRange'
+                timeZone:
+                    type: string
+                    description: IANA name, such as "Europe/Kyiv".
+                size:
+                    type: integer
+                    description: How many hours to return; 20 when absent.
+                    format: int32
         ExecuteForecastCalculationResponse:
             type: object
             properties:
                 items:
                     type: array
                     items:
-                        $ref: '#/components/schemas/ExecuteForecastCalculationResponse_Forecast'
-        ExecuteForecastCalculationResponse_Forecast:
-            type: object
-            properties:
-                timestamp:
+                        $ref: '#/components/schemas/ForecastHour'
+                    description: The first size hours, in time order; date is the day in time_zone.
+                total:
                     type: string
-                agents:
-                    type: string
+                    description: All the hours the procedure returned.
         FieldPath:
             type: object
             properties:
