@@ -260,9 +260,78 @@ func (_c *MockWorkingScheduleManager_ReadWorkingScheduleForecast_Call) RunAndRet
 	return _c
 }
 
-// SearchWorkingSchedule provides a mock function with given fields: ctx, search
-func (_m *MockWorkingScheduleManager) SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, bool, error) {
-	ret := _m.Called(ctx, search)
+// ReadWorkingSchedulePlanned provides a mock function with given fields: ctx, read, date
+func (_m *MockWorkingScheduleManager) ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error) {
+	ret := _m.Called(ctx, read, date)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ReadWorkingSchedulePlanned")
+	}
+
+	var r0 []*model.PlannedSlot
+	var r1 []*model.PlannedDay
+	var r2 error
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)); ok {
+		return rf(ctx, read, date)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, *model.FilterBetween) []*model.PlannedSlot); ok {
+		r0 = rf(ctx, read, date)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.PlannedSlot)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, *options.Read, *model.FilterBetween) []*model.PlannedDay); ok {
+		r1 = rf(ctx, read, date)
+	} else {
+		if ret.Get(1) != nil {
+			r1 = ret.Get(1).([]*model.PlannedDay)
+		}
+	}
+
+	if rf, ok := ret.Get(2).(func(context.Context, *options.Read, *model.FilterBetween) error); ok {
+		r2 = rf(ctx, read, date)
+	} else {
+		r2 = ret.Error(2)
+	}
+
+	return r0, r1, r2
+}
+
+// MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ReadWorkingSchedulePlanned'
+type MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call struct {
+	*mock.Call
+}
+
+// ReadWorkingSchedulePlanned is a helper method to define mock.On call
+//   - ctx context.Context
+//   - read *options.Read
+//   - date *model.FilterBetween
+func (_e *MockWorkingScheduleManager_Expecter) ReadWorkingSchedulePlanned(ctx interface{}, read interface{}, date interface{}) *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call {
+	return &MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call{Call: _e.mock.On("ReadWorkingSchedulePlanned", ctx, read, date)}
+}
+
+func (_c *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call) Run(run func(ctx context.Context, read *options.Read, date *model.FilterBetween)) *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(*options.Read), args[2].(*model.FilterBetween))
+	})
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call) Return(_a0 []*model.PlannedSlot, _a1 []*model.PlannedDay, _a2 error) *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call {
+	_c.Call.Return(_a0, _a1, _a2)
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call) RunAndReturn(run func(context.Context, *options.Read, *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)) *MockWorkingScheduleManager_ReadWorkingSchedulePlanned_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SearchWorkingSchedule provides a mock function with given fields: ctx, search, teamIDs, states
+func (_m *MockWorkingScheduleManager) SearchWorkingSchedule(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, bool, error) {
+	ret := _m.Called(ctx, search, teamIDs, states)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SearchWorkingSchedule")
@@ -271,25 +340,25 @@ func (_m *MockWorkingScheduleManager) SearchWorkingSchedule(ctx context.Context,
 	var r0 []*model.WorkingSchedule
 	var r1 bool
 	var r2 error
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Search) ([]*model.WorkingSchedule, bool, error)); ok {
-		return rf(ctx, search)
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Search, []int64, []model.WorkingScheduleState) ([]*model.WorkingSchedule, bool, error)); ok {
+		return rf(ctx, search, teamIDs, states)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Search) []*model.WorkingSchedule); ok {
-		r0 = rf(ctx, search)
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Search, []int64, []model.WorkingScheduleState) []*model.WorkingSchedule); ok {
+		r0 = rf(ctx, search, teamIDs, states)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*model.WorkingSchedule)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, *options.Search) bool); ok {
-		r1 = rf(ctx, search)
+	if rf, ok := ret.Get(1).(func(context.Context, *options.Search, []int64, []model.WorkingScheduleState) bool); ok {
+		r1 = rf(ctx, search, teamIDs, states)
 	} else {
 		r1 = ret.Get(1).(bool)
 	}
 
-	if rf, ok := ret.Get(2).(func(context.Context, *options.Search) error); ok {
-		r2 = rf(ctx, search)
+	if rf, ok := ret.Get(2).(func(context.Context, *options.Search, []int64, []model.WorkingScheduleState) error); ok {
+		r2 = rf(ctx, search, teamIDs, states)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -305,13 +374,15 @@ type MockWorkingScheduleManager_SearchWorkingSchedule_Call struct {
 // SearchWorkingSchedule is a helper method to define mock.On call
 //   - ctx context.Context
 //   - search *options.Search
-func (_e *MockWorkingScheduleManager_Expecter) SearchWorkingSchedule(ctx interface{}, search interface{}) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
-	return &MockWorkingScheduleManager_SearchWorkingSchedule_Call{Call: _e.mock.On("SearchWorkingSchedule", ctx, search)}
+//   - teamIDs []int64
+//   - states []model.WorkingScheduleState
+func (_e *MockWorkingScheduleManager_Expecter) SearchWorkingSchedule(ctx interface{}, search interface{}, teamIDs interface{}, states interface{}) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
+	return &MockWorkingScheduleManager_SearchWorkingSchedule_Call{Call: _e.mock.On("SearchWorkingSchedule", ctx, search, teamIDs, states)}
 }
 
-func (_c *MockWorkingScheduleManager_SearchWorkingSchedule_Call) Run(run func(ctx context.Context, search *options.Search)) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
+func (_c *MockWorkingScheduleManager_SearchWorkingSchedule_Call) Run(run func(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState)) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(*options.Search))
+		run(args[0].(context.Context), args[1].(*options.Search), args[2].([]int64), args[3].([]model.WorkingScheduleState))
 	})
 	return _c
 }
@@ -321,7 +392,7 @@ func (_c *MockWorkingScheduleManager_SearchWorkingSchedule_Call) Return(_a0 []*m
 	return _c
 }
 
-func (_c *MockWorkingScheduleManager_SearchWorkingSchedule_Call) RunAndReturn(run func(context.Context, *options.Search) ([]*model.WorkingSchedule, bool, error)) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
+func (_c *MockWorkingScheduleManager_SearchWorkingSchedule_Call) RunAndReturn(run func(context.Context, *options.Search, []int64, []model.WorkingScheduleState) ([]*model.WorkingSchedule, bool, error)) *MockWorkingScheduleManager_SearchWorkingSchedule_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -446,27 +517,29 @@ func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleAddAgents_Call) RunAnd
 	return _c
 }
 
-// UpdateWorkingScheduleRemoveAgent provides a mock function with given fields: ctx, read, agentID
-func (_m *MockWorkingScheduleManager) UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error) {
-	ret := _m.Called(ctx, read, agentID)
+// UpdateWorkingScheduleBlockOutsideActivity provides a mock function with given fields: ctx, read, ver, block
+func (_m *MockWorkingScheduleManager) UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error) {
+	ret := _m.Called(ctx, read, ver, block)
 
 	if len(ret) == 0 {
-		panic("no return value specified for UpdateWorkingScheduleRemoveAgent")
+		panic("no return value specified for UpdateWorkingScheduleBlockOutsideActivity")
 	}
 
-	var r0 int64
+	var r0 *model.WorkingSchedule
 	var r1 error
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int64) (int64, error)); ok {
-		return rf(ctx, read, agentID)
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int32, bool) (*model.WorkingSchedule, error)); ok {
+		return rf(ctx, read, ver, block)
 	}
-	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int64) int64); ok {
-		r0 = rf(ctx, read, agentID)
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int32, bool) *model.WorkingSchedule); ok {
+		r0 = rf(ctx, read, ver, block)
 	} else {
-		r0 = ret.Get(0).(int64)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.WorkingSchedule)
+		}
 	}
 
-	if rf, ok := ret.Get(1).(func(context.Context, *options.Read, int64) error); ok {
-		r1 = rf(ctx, read, agentID)
+	if rf, ok := ret.Get(1).(func(context.Context, *options.Read, int32, bool) error); ok {
+		r1 = rf(ctx, read, ver, block)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -474,32 +547,150 @@ func (_m *MockWorkingScheduleManager) UpdateWorkingScheduleRemoveAgent(ctx conte
 	return r0, r1
 }
 
-// MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWorkingScheduleRemoveAgent'
-type MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call struct {
+// MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWorkingScheduleBlockOutsideActivity'
+type MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call struct {
 	*mock.Call
 }
 
-// UpdateWorkingScheduleRemoveAgent is a helper method to define mock.On call
+// UpdateWorkingScheduleBlockOutsideActivity is a helper method to define mock.On call
 //   - ctx context.Context
 //   - read *options.Read
-//   - agentID int64
-func (_e *MockWorkingScheduleManager_Expecter) UpdateWorkingScheduleRemoveAgent(ctx interface{}, read interface{}, agentID interface{}) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call {
-	return &MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call{Call: _e.mock.On("UpdateWorkingScheduleRemoveAgent", ctx, read, agentID)}
+//   - ver int32
+//   - block bool
+func (_e *MockWorkingScheduleManager_Expecter) UpdateWorkingScheduleBlockOutsideActivity(ctx interface{}, read interface{}, ver interface{}, block interface{}) *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call {
+	return &MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call{Call: _e.mock.On("UpdateWorkingScheduleBlockOutsideActivity", ctx, read, ver, block)}
 }
 
-func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call) Run(run func(ctx context.Context, read *options.Read, agentID int64)) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call {
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call) Run(run func(ctx context.Context, read *options.Read, ver int32, block bool)) *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(context.Context), args[1].(*options.Read), args[2].(int64))
+		run(args[0].(context.Context), args[1].(*options.Read), args[2].(int32), args[3].(bool))
 	})
 	return _c
 }
 
-func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call) Return(_a0 int64, _a1 error) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call {
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call) Return(_a0 *model.WorkingSchedule, _a1 error) *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call {
 	_c.Call.Return(_a0, _a1)
 	return _c
 }
 
-func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call) RunAndReturn(run func(context.Context, *options.Read, int64) (int64, error)) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgent_Call {
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call) RunAndReturn(run func(context.Context, *options.Read, int32, bool) (*model.WorkingSchedule, error)) *MockWorkingScheduleManager_UpdateWorkingScheduleBlockOutsideActivity_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateWorkingScheduleRemoveAgents provides a mock function with given fields: ctx, read, agentIDs
+func (_m *MockWorkingScheduleManager) UpdateWorkingScheduleRemoveAgents(ctx context.Context, read *options.Read, agentIDs []int64) error {
+	ret := _m.Called(ctx, read, agentIDs)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateWorkingScheduleRemoveAgents")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, []int64) error); ok {
+		r0 = rf(ctx, read, agentIDs)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
+// MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWorkingScheduleRemoveAgents'
+type MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call struct {
+	*mock.Call
+}
+
+// UpdateWorkingScheduleRemoveAgents is a helper method to define mock.On call
+//   - ctx context.Context
+//   - read *options.Read
+//   - agentIDs []int64
+func (_e *MockWorkingScheduleManager_Expecter) UpdateWorkingScheduleRemoveAgents(ctx interface{}, read interface{}, agentIDs interface{}) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call {
+	return &MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call{Call: _e.mock.On("UpdateWorkingScheduleRemoveAgents", ctx, read, agentIDs)}
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call) Run(run func(ctx context.Context, read *options.Read, agentIDs []int64)) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(*options.Read), args[2].([]int64))
+	})
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call) Return(_a0 error) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call {
+	_c.Call.Return(_a0)
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call) RunAndReturn(run func(context.Context, *options.Read, []int64) error) *MockWorkingScheduleManager_UpdateWorkingScheduleRemoveAgents_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// UpdateWorkingScheduleState provides a mock function with given fields: ctx, read, ver, state, fillDaysOff
+func (_m *MockWorkingScheduleManager) UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error) {
+	ret := _m.Called(ctx, read, ver, state, fillDaysOff)
+
+	if len(ret) == 0 {
+		panic("no return value specified for UpdateWorkingScheduleState")
+	}
+
+	var r0 *model.WorkingSchedule
+	var r1 int32
+	var r2 error
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int32, model.WorkingScheduleState, *bool) (*model.WorkingSchedule, int32, error)); ok {
+		return rf(ctx, read, ver, state, fillDaysOff)
+	}
+	if rf, ok := ret.Get(0).(func(context.Context, *options.Read, int32, model.WorkingScheduleState, *bool) *model.WorkingSchedule); ok {
+		r0 = rf(ctx, read, ver, state, fillDaysOff)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*model.WorkingSchedule)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(context.Context, *options.Read, int32, model.WorkingScheduleState, *bool) int32); ok {
+		r1 = rf(ctx, read, ver, state, fillDaysOff)
+	} else {
+		r1 = ret.Get(1).(int32)
+	}
+
+	if rf, ok := ret.Get(2).(func(context.Context, *options.Read, int32, model.WorkingScheduleState, *bool) error); ok {
+		r2 = rf(ctx, read, ver, state, fillDaysOff)
+	} else {
+		r2 = ret.Error(2)
+	}
+
+	return r0, r1, r2
+}
+
+// MockWorkingScheduleManager_UpdateWorkingScheduleState_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'UpdateWorkingScheduleState'
+type MockWorkingScheduleManager_UpdateWorkingScheduleState_Call struct {
+	*mock.Call
+}
+
+// UpdateWorkingScheduleState is a helper method to define mock.On call
+//   - ctx context.Context
+//   - read *options.Read
+//   - ver int32
+//   - state model.WorkingScheduleState
+//   - fillDaysOff *bool
+func (_e *MockWorkingScheduleManager_Expecter) UpdateWorkingScheduleState(ctx interface{}, read interface{}, ver interface{}, state interface{}, fillDaysOff interface{}) *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call {
+	return &MockWorkingScheduleManager_UpdateWorkingScheduleState_Call{Call: _e.mock.On("UpdateWorkingScheduleState", ctx, read, ver, state, fillDaysOff)}
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call) Run(run func(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool)) *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run(args[0].(context.Context), args[1].(*options.Read), args[2].(int32), args[3].(model.WorkingScheduleState), args[4].(*bool))
+	})
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call) Return(_a0 *model.WorkingSchedule, _a1 int32, _a2 error) *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call {
+	_c.Call.Return(_a0, _a1, _a2)
+	return _c
+}
+
+func (_c *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call) RunAndReturn(run func(context.Context, *options.Read, int32, model.WorkingScheduleState, *bool) (*model.WorkingSchedule, int32, error)) *MockWorkingScheduleManager_UpdateWorkingScheduleState_Call {
 	_c.Call.Return(run)
 	return _c
 }

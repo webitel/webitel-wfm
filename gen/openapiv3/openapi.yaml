@@ -1201,6 +1201,20 @@ paths:
                     type: array
                     items:
                         type: string
+                - name: teamId
+                  in: query
+                  description: Filters combine with each other and with q.
+                  schema:
+                    type: array
+                    items:
+                        type: string
+                - name: state
+                  in: query
+                  schema:
+                    type: array
+                    items:
+                        type: integer
+                        format: enum
             responses:
                 "200":
                     description: OK
@@ -1274,8 +1288,10 @@ paths:
             tags:
                 - WorkingScheduleService
             description: |-
-                Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
-                 refuses with storage.working_schedule.active until its state changes.
+                Deletes a draft schedule with its shifts, pauses and skills; absences stay.
+
+                 Refusals: storage.working_schedule.active - an active or pending schedule, until its state
+                 changes; storage.working_schedule.archived - an archived schedule is read only.
             operationId: WorkingScheduleService_DeleteWorkingSchedule
             parameters:
                 - name: id
@@ -1329,12 +1345,11 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
-    /wfm/lookups/working_schedules/{id}/agents/{agentId}:
         delete:
             tags:
                 - WorkingScheduleService
-            description: Removes an agent with their shifts in this schedule; absences stay.
-            operationId: WorkingScheduleService_UpdateWorkingScheduleRemoveAgent
+            description: Removes agents with their shifts in this schedule; absences stay.
+            operationId: WorkingScheduleService_UpdateWorkingScheduleRemoveAgents
             parameters:
                 - name: id
                   in: path
@@ -1342,17 +1357,18 @@ paths:
                   schema:
                     type: string
                 - name: agentId
-                  in: path
-                  required: true
+                  in: query
                   schema:
-                    type: string
+                    type: array
+                    items:
+                        type: string
             responses:
                 "200":
                     description: OK
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/UpdateWorkingScheduleRemoveAgentResponse'
+                                $ref: '#/components/schemas/UpdateWorkingScheduleRemoveAgentsResponse'
                 default:
                     description: Default error response
                     content:
@@ -2496,11 +2512,9 @@ components:
             properties:
                 item:
                     $ref: '#/components/schemas/WorkingSchedule'
-        UpdateWorkingScheduleRemoveAgentResponse:
+        UpdateWorkingScheduleRemoveAgentsResponse:
             type: object
-            properties:
-                id:
-                    type: string
+            properties: {}
         UpdateWorkingScheduleRequest:
             type: object
             properties:

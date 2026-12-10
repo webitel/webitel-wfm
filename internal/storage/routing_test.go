@@ -411,7 +411,7 @@ func TestSearchWorkingScheduleReadsFromStandby(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := ws.SearchWorkingSchedule(ctx, search); err != nil {
+	if _, err := ws.SearchWorkingSchedule(ctx, search, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -434,9 +434,10 @@ func TestWorkingScheduleWritesRunOnPrimary(t *testing.T) {
 			call: func(ws *WorkingSchedule) (int64, error) { return ws.DeleteWorkingSchedule(ctx, read) },
 			want: 7,
 		},
-		"remove agent": {
-			call: func(ws *WorkingSchedule) (int64, error) { return ws.UpdateWorkingScheduleRemoveAgent(ctx, read, 3) },
-			want: 3,
+		"remove agents": {
+			call: func(ws *WorkingSchedule) (int64, error) {
+				return 0, ws.UpdateWorkingScheduleRemoveAgents(ctx, read, []int64{3})
+			},
 		},
 	}
 

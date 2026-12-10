@@ -131,7 +131,12 @@ func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, req *pb.Sea
 		return nil, err
 	}
 
-	items, next, err := w.service.SearchWorkingSchedule(ctx, search)
+	states := make([]model.WorkingScheduleState, 0, len(req.GetState()))
+	for _, s := range req.GetState() {
+		states = append(states, model.WorkingScheduleState(s))
+	}
+
+	items, next, err := w.service.SearchWorkingSchedule(ctx, search, req.GetTeamId(), states)
 	if err != nil {
 		return nil, err
 	}
@@ -197,18 +202,17 @@ func (w *WorkingSchedule) UpdateWorkingScheduleAddAgents(ctx context.Context, re
 	return &pb.UpdateWorkingScheduleAddAgentsResponse{Agents: out}, nil
 }
 
-func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgent(ctx context.Context, req *pb.UpdateWorkingScheduleRemoveAgentRequest) (*pb.UpdateWorkingScheduleRemoveAgentResponse, error) {
+func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgents(ctx context.Context, req *pb.UpdateWorkingScheduleRemoveAgentsRequest) (*pb.UpdateWorkingScheduleRemoveAgentsResponse, error) {
 	read, err := options.NewRead(ctx, options.WithID(req.GetId()))
 	if err != nil {
 		return nil, err
 	}
 
-	out, err := w.service.UpdateWorkingScheduleRemoveAgent(ctx, read, req.GetAgentId())
-	if err != nil {
+	if err := w.service.UpdateWorkingScheduleRemoveAgents(ctx, read, req.GetAgentId()); err != nil {
 		return nil, err
 	}
 
-	return &pb.UpdateWorkingScheduleRemoveAgentResponse{Id: out}, nil
+	return &pb.UpdateWorkingScheduleRemoveAgentsResponse{}, nil
 }
 
 func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, req *pb.UpdateWorkingScheduleBlockOutsideActivityRequest) (*pb.UpdateWorkingScheduleBlockOutsideActivityResponse, error) {

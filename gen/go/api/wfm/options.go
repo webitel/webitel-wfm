@@ -525,13 +525,13 @@ var WebitelAPI = WebitelServicesInfo{
 					},
 				},
 			},
-			"UpdateWorkingScheduleRemoveAgent": WebitelMethod{
+			"UpdateWorkingScheduleRemoveAgents": WebitelMethod{
 				Access: 2,
-				Input:  "UpdateWorkingScheduleRemoveAgentRequest",
-				Output: "UpdateWorkingScheduleRemoveAgentResponse",
+				Input:  "UpdateWorkingScheduleRemoveAgentsRequest",
+				Output: "UpdateWorkingScheduleRemoveAgentsResponse",
 				HttpBindings: []*HttpBinding{
 					{
-						Path:   "/wfm/lookups/working_schedules/{id}/agents/{agent_id}",
+						Path:   "/wfm/lookups/working_schedules/{id}/agents",
 						Method: "DELETE",
 					},
 				},

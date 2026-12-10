@@ -71,6 +71,35 @@
               "type": "string"
             },
             "collectionFormat": "multi"
+          },
+          {
+            "name": "teamId",
+            "description": "Filters combine with each other and with q.",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WORKING_SCHEDULE_STATE_UNSPECIFIED",
+                "WORKING_SCHEDULE_STATE_DRAFT",
+                "WORKING_SCHEDULE_STATE_PENDING",
+                "WORKING_SCHEDULE_STATE_ACTIVE",
+                "WORKING_SCHEDULE_STATE_ARCHIVED"
+              ]
+            },
+            "collectionFormat": "multi"
           }
         ],
         "tags": [
@@ -150,7 +179,8 @@
         ]
       },
       "delete": {
-        "summary": "Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule\nrefuses with storage.working_schedule.active until its state changes.",
+        "summary": "Deletes a draft schedule with its shifts, pauses and skills; absences stay.",
+        "description": "Refusals: storage.working_schedule.active - an active or pending schedule, until its state\nchanges; storage.working_schedule.archived - an archived schedule is read only.",
         "operationId": "WorkingScheduleService_DeleteWorkingSchedule",
         "responses": {
           "200": {
@@ -181,6 +211,47 @@
       }
     },
     "/wfm/lookups/working_schedules/{id}/agents": {
+      "delete": {
+        "summary": "Removes agents with their shifts in this schedule; absences stay.",
+        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgents",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentsResponse"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "format": "int64"
+          },
+          {
+            "name": "agentId",
+            "in": "query",
+            "required": false,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "int64"
+            },
+            "collectionFormat": "multi"
+          }
+        ],
+        "tags": [
+          "WorkingScheduleService"
+        ]
+      },
       "post": {
         "summary": "Adds agents from any team, each once: an agent already in the schedule is skipped. The\nresponse lists the added ones, with names.",
         "operationId": "WorkingScheduleService_UpdateWorkingScheduleAddAgents",
@@ -222,45 +293,6 @@
                 }
               }
             }
-          }
-        ],
-        "tags": [
-          "WorkingScheduleService"
-        ]
-      }
-    },
-    "/wfm/lookups/working_schedules/{id}/agents/{agentId}": {
-      "delete": {
-        "summary": "Removes an agent with their shifts in this schedule; absences stay.",
-        "operationId": "WorkingScheduleService_UpdateWorkingScheduleRemoveAgent",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/wfmUpdateWorkingScheduleRemoveAgentResponse"
-            }
-          },
-          "default": {
-            "description": "An unexpected error response.",
-            "schema": {
-              "$ref": "#/definitions/rpcStatus"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
-          },
-          {
-            "name": "agentId",
-            "in": "path",
-            "required": true,
-            "type": "string",
-            "format": "int64"
           }
         ],
         "tags": [
@@ -796,14 +828,8 @@
         }
       }
     },
-    "wfmUpdateWorkingScheduleRemoveAgentResponse": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "int64"
-        }
-      }
+    "wfmUpdateWorkingScheduleRemoveAgentsResponse": {
+      "type": "object"
     },
     "wfmUpdateWorkingScheduleResponse": {
       "type": "object",
