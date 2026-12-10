@@ -2369,6 +2369,7 @@ components:
                 end:
                     type: integer
                     format: int32
+            description: Minutes from midnight; an end before the start crosses midnight.
         Status:
             type: object
             properties:

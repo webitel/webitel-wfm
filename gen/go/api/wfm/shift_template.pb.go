@@ -512,6 +512,7 @@ func (x *DeleteShiftTemplateResponse) GetId() int64 {
 	return 0
 }
 
+// Minutes from midnight; an end before the start crosses midnight.
 type ShiftTemplateTime struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Start         int32                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
@@ -717,13 +718,13 @@ const file_shift_template_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03B\n" +
 	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\"-\n" +
 	"\x1bDeleteShiftTemplateResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\xa3\x01\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\xa0\x01\n" +
 	"\x11ShiftTemplateTime\x12 \n" +
 	"\x05start\x18\x01 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xa0\v(\x00R\x05start\x12\x1c\n" +
+	"\xbaH\a\x1a\x05\x10\xa0\v(\x00R\x05start\x12\x1c\n" +
 	"\x03end\x18\x02 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xa0\v(\x00R\x03end:N\xbaHK\x1aI\n" +
-	"\x04time\x12*start time cannot be earlier than end time\x1a\x15this.start < this.end\"\xf0\x02\n" +
+	"\xbaH\a\x1a\x05\x18\xa0\v(\x00R\x03end:K\xbaHH\x1aF\n" +
+	"\x04time\x12&end time should differ from start time\x1a\x16this.start != this.end\"\xf0\x02\n" +
 	"\rShiftTemplate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\x03R\bdomainId\x12\x1d\n" +
