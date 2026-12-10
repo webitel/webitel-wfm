@@ -53,6 +53,7 @@ type WorkingScheduleManager interface {
 	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
 
 	DeactivatedAgents(ctx context.Context, domainID int64, agentIDs []int64) ([]int64, error)
+	ScheduleCalendar(ctx context.Context, user *model.SignedInUser, scheduleID int64) (*model.ScheduleCalendar, error)
 }
 
 type WorkingSchedule struct {
@@ -790,4 +791,8 @@ func (w *WorkingSchedule) DeactivatedAgents(ctx context.Context, domainID int64,
 	}
 
 	return ids, nil
+}
+
+func (w *WorkingSchedule) ScheduleCalendar(ctx context.Context, user *model.SignedInUser, scheduleID int64) (*model.ScheduleCalendar, error) {
+	return scheduleCalendar(ctx, w.db, user, scheduleID)
 }

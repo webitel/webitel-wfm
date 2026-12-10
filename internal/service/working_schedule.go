@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
@@ -125,7 +128,23 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 		return nil, nil
 	}
 
-	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), team.GetForecastCalculation().GetId(), team.GetId(), date)
+	calendar, err := w.storage.ScheduleCalendar(ctx, read.User(), read.ID())
+	if err != nil {
+		return nil, err
+	}
+
+	zone, err := time.LoadLocation(calendar.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+
+	// The days in the calendar's zone: from the first midnight to the one after the last day.
+	bounds := &model.FilterBetween{
+		From: pgtype.Timestamp{Time: dayStart(date.From.Time, zone), Valid: true},
+		To:   pgtype.Timestamp{Time: dayStart(date.To.Time.AddDate(0, 0, 1), zone), Valid: true},
+	}
+
+	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), team.GetForecastCalculation().GetId(), team.GetId(), bounds, zone)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +181,17 @@ func schedulePeriod(ws *model.WorkingSchedule, date *model.FilterBetween) error 
 	}
 
 	return nil
+}
+
+// dayStart is the first moment of day's date in zone. Where the clock skips midnight, time.Date may give the hour
+// before it, on the eve; that hour's offset ends where the day starts.
+func dayStart(day time.Time, zone *time.Location) time.Time {
+	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
+	if at.Day() != day.Day() {
+		_, at = at.ZoneBounds()
+	}
+
+	return at
 }
 
 func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, bool, error) {
