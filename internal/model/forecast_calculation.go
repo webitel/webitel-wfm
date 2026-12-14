@@ -42,10 +42,3 @@ type ForecastCalculationResult struct {
 	Timestamp pgtype.Timestamptz `db:"forecast_at"`
 	Agents    *int32             `db:"agents"`
 }
-
-func (f *ForecastCalculationResult) MarshalProto() *pb.ExecuteForecastCalculationResponse_Forecast {
-	return &pb.ExecuteForecastCalculationResponse_Forecast{
-		Timestamp: f.Timestamp.Time.UnixMilli(),
-		Agents:    int64(*f.Agents),
-	}
-}
