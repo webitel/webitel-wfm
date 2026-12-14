@@ -19,6 +19,8 @@ type forecastRecorder struct {
 
 	period *model.FilterBetween
 	rows   []*model.ForecastCalculationResult
+	item   *model.ForecastCalculation
+	zone   string
 }
 
 func (f *forecastRecorder) ReadWorkingScheduleForecast(_ context.Context, _ *options.Read, date *model.FilterBetween) ([]*model.ForecastCalculationResult, error) {
@@ -27,10 +29,10 @@ func (f *forecastRecorder) ReadWorkingScheduleForecast(_ context.Context, _ *opt
 	return f.rows, nil
 }
 
-func (f *forecastRecorder) ExecuteForecastCalculation(_ context.Context, _ *model.SignedInUser, _, _ int64, period *model.FilterBetween, _ *time.Location) ([]*model.ForecastCalculationResult, error) {
-	f.period = period
+func (f *forecastRecorder) PreviewForecastCalculation(_ context.Context, _ *model.SignedInUser, item *model.ForecastCalculation, _ int64, date *model.FilterBetween, timeZone string, _ int) ([]*model.ForecastCalculationResult, int, error) {
+	f.period, f.item, f.zone = date, item, timeZone
 
-	return f.rows, nil
+	return f.rows, 9, nil
 }
 
 // The forecast takes its period in epoch milliseconds, like every moment on the platform,
@@ -46,7 +48,6 @@ func TestForecastPeriodIsInMillis(t *testing.T) {
 	agents := int32(3)
 	hour := time.Date(2026, 11, 2, 0, 0, 0, 0, kyiv)
 	svc := &forecastRecorder{rows: []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamptz{Time: hour, Valid: true}, Agents: &agents}}}
-	period := &pb.FilterBetween{From: from.UnixMilli(), To: to.UnixMilli()}
 
 	got := func(name string) {
 		t.Helper()
@@ -69,9 +70,22 @@ func TestForecastPeriodIsInMillis(t *testing.T) {
 		t.Errorf("forecast = %v, want 3 agents at %d on %d", h, hour.UnixMilli(), day)
 	}
 
-	if _, err := NewForecastCalculation(svc).ExecuteForecastCalculation(searchCtx(), &pb.ExecuteForecastCalculationRequest{Id: 3, TeamId: 5, ForecastData: period}); err != nil {
+	form := &pb.ForecastCalculation{Name: "draft", Procedure: "wfm.fc", Args: []string{"$__teamId()"}}
+
+	res, err := NewForecastCalculation(svc).ExecuteForecastCalculation(searchCtx(), &pb.ExecuteForecastCalculationRequest{
+		Item: form, TeamId: 5, Date: &pb.DateRange{From: from.UnixMilli(), To: to.UnixMilli()}, TimeZone: "Europe/Kyiv",
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	got("forecast calculation")
+
+	if svc.item.Procedure != "wfm.fc" || len(svc.item.Args) != 1 || svc.zone != "Europe/Kyiv" {
+		t.Errorf("execute ran %+v in %q, want the form in Europe/Kyiv", svc.item, svc.zone)
+	}
+
+	if h := res.GetItems(); res.GetTotal() != 9 || len(h) != 1 || h[0].GetDate() != day || h[0].GetStartAt() != hour.UnixMilli() {
+		t.Errorf("execute = %v of %d, want the hour on %d of 9", h, res.GetTotal(), day)
+	}
 }

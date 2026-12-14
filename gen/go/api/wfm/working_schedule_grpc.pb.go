@@ -26,7 +26,7 @@ const (
 	WorkingScheduleService_SearchWorkingSchedule_FullMethodName                     = "/wfm.WorkingScheduleService/SearchWorkingSchedule"
 	WorkingScheduleService_UpdateWorkingSchedule_FullMethodName                     = "/wfm.WorkingScheduleService/UpdateWorkingSchedule"
 	WorkingScheduleService_UpdateWorkingScheduleAddAgents_FullMethodName            = "/wfm.WorkingScheduleService/UpdateWorkingScheduleAddAgents"
-	WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_FullMethodName          = "/wfm.WorkingScheduleService/UpdateWorkingScheduleRemoveAgent"
+	WorkingScheduleService_UpdateWorkingScheduleRemoveAgents_FullMethodName         = "/wfm.WorkingScheduleService/UpdateWorkingScheduleRemoveAgents"
 	WorkingScheduleService_UpdateWorkingScheduleState_FullMethodName                = "/wfm.WorkingScheduleService/UpdateWorkingScheduleState"
 	WorkingScheduleService_UpdateWorkingScheduleBlockOutsideActivity_FullMethodName = "/wfm.WorkingScheduleService/UpdateWorkingScheduleBlockOutsideActivity"
 	WorkingScheduleService_DeleteWorkingSchedule_FullMethodName                     = "/wfm.WorkingScheduleService/DeleteWorkingSchedule"
@@ -63,8 +63,8 @@ type WorkingScheduleServiceClient interface {
 	// Adds agents from any team, each once: an agent already in the schedule is skipped. The
 	// response lists the added ones, with names.
 	UpdateWorkingScheduleAddAgents(ctx context.Context, in *UpdateWorkingScheduleAddAgentsRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleAddAgentsResponse, error)
-	// Removes an agent with their shifts in this schedule; absences stay.
-	UpdateWorkingScheduleRemoveAgent(ctx context.Context, in *UpdateWorkingScheduleRemoveAgentRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleRemoveAgentResponse, error)
+	// Removes agents with their shifts in this schedule; absences stay.
+	UpdateWorkingScheduleRemoveAgents(ctx context.Context, in *UpdateWorkingScheduleRemoveAgentsRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleRemoveAgentsResponse, error)
 	// Moves the schedule to another state, in any order but out of archived, with the etag from
 	// a read; the response carries the schedule with the new etag.
 	//
@@ -88,8 +88,10 @@ type WorkingScheduleServiceClient interface {
 	// Refusals: storage.working_schedule.archived; storage.working_schedule.version_conflict
 	// (409) - the header changed since the read.
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, in *UpdateWorkingScheduleBlockOutsideActivityRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleBlockOutsideActivityResponse, error)
-	// Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
-	// refuses with storage.working_schedule.active until its state changes.
+	// Deletes a draft schedule with its shifts, pauses and skills; absences stay.
+	//
+	// Refusals: storage.working_schedule.active - an active or pending schedule, until its state
+	// changes; storage.working_schedule.archived - an archived schedule is read only.
 	DeleteWorkingSchedule(ctx context.Context, in *DeleteWorkingScheduleRequest, opts ...grpc.CallOption) (*DeleteWorkingScheduleResponse, error)
 }
 
@@ -171,10 +173,10 @@ func (c *workingScheduleServiceClient) UpdateWorkingScheduleAddAgents(ctx contex
 	return out, nil
 }
 
-func (c *workingScheduleServiceClient) UpdateWorkingScheduleRemoveAgent(ctx context.Context, in *UpdateWorkingScheduleRemoveAgentRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleRemoveAgentResponse, error) {
+func (c *workingScheduleServiceClient) UpdateWorkingScheduleRemoveAgents(ctx context.Context, in *UpdateWorkingScheduleRemoveAgentsRequest, opts ...grpc.CallOption) (*UpdateWorkingScheduleRemoveAgentsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(UpdateWorkingScheduleRemoveAgentResponse)
-	err := c.cc.Invoke(ctx, WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_FullMethodName, in, out, cOpts...)
+	out := new(UpdateWorkingScheduleRemoveAgentsResponse)
+	err := c.cc.Invoke(ctx, WorkingScheduleService_UpdateWorkingScheduleRemoveAgents_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -242,8 +244,8 @@ type WorkingScheduleServiceServer interface {
 	// Adds agents from any team, each once: an agent already in the schedule is skipped. The
 	// response lists the added ones, with names.
 	UpdateWorkingScheduleAddAgents(context.Context, *UpdateWorkingScheduleAddAgentsRequest) (*UpdateWorkingScheduleAddAgentsResponse, error)
-	// Removes an agent with their shifts in this schedule; absences stay.
-	UpdateWorkingScheduleRemoveAgent(context.Context, *UpdateWorkingScheduleRemoveAgentRequest) (*UpdateWorkingScheduleRemoveAgentResponse, error)
+	// Removes agents with their shifts in this schedule; absences stay.
+	UpdateWorkingScheduleRemoveAgents(context.Context, *UpdateWorkingScheduleRemoveAgentsRequest) (*UpdateWorkingScheduleRemoveAgentsResponse, error)
 	// Moves the schedule to another state, in any order but out of archived, with the etag from
 	// a read; the response carries the schedule with the new etag.
 	//
@@ -267,8 +269,10 @@ type WorkingScheduleServiceServer interface {
 	// Refusals: storage.working_schedule.archived; storage.working_schedule.version_conflict
 	// (409) - the header changed since the read.
 	UpdateWorkingScheduleBlockOutsideActivity(context.Context, *UpdateWorkingScheduleBlockOutsideActivityRequest) (*UpdateWorkingScheduleBlockOutsideActivityResponse, error)
-	// Deletes the schedule with its shifts, pauses and skills; absences stay. An active schedule
-	// refuses with storage.working_schedule.active until its state changes.
+	// Deletes a draft schedule with its shifts, pauses and skills; absences stay.
+	//
+	// Refusals: storage.working_schedule.active - an active or pending schedule, until its state
+	// changes; storage.working_schedule.archived - an archived schedule is read only.
 	DeleteWorkingSchedule(context.Context, *DeleteWorkingScheduleRequest) (*DeleteWorkingScheduleResponse, error)
 	mustEmbedUnimplementedWorkingScheduleServiceServer()
 }
@@ -301,8 +305,8 @@ func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingSchedule(context.C
 func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleAddAgents(context.Context, *UpdateWorkingScheduleAddAgentsRequest) (*UpdateWorkingScheduleAddAgentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateWorkingScheduleAddAgents not implemented")
 }
-func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleRemoveAgent(context.Context, *UpdateWorkingScheduleRemoveAgentRequest) (*UpdateWorkingScheduleRemoveAgentResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method UpdateWorkingScheduleRemoveAgent not implemented")
+func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleRemoveAgents(context.Context, *UpdateWorkingScheduleRemoveAgentsRequest) (*UpdateWorkingScheduleRemoveAgentsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateWorkingScheduleRemoveAgents not implemented")
 }
 func (UnimplementedWorkingScheduleServiceServer) UpdateWorkingScheduleState(context.Context, *UpdateWorkingScheduleStateRequest) (*UpdateWorkingScheduleStateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateWorkingScheduleState not implemented")
@@ -461,20 +465,20 @@ func _WorkingScheduleService_UpdateWorkingScheduleAddAgents_Handler(srv interfac
 	return interceptor(ctx, in, info, handler)
 }
 
-func _WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(UpdateWorkingScheduleRemoveAgentRequest)
+func _WorkingScheduleService_UpdateWorkingScheduleRemoveAgents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateWorkingScheduleRemoveAgentsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(WorkingScheduleServiceServer).UpdateWorkingScheduleRemoveAgent(ctx, in)
+		return srv.(WorkingScheduleServiceServer).UpdateWorkingScheduleRemoveAgents(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_FullMethodName,
+		FullMethod: WorkingScheduleService_UpdateWorkingScheduleRemoveAgents_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(WorkingScheduleServiceServer).UpdateWorkingScheduleRemoveAgent(ctx, req.(*UpdateWorkingScheduleRemoveAgentRequest))
+		return srv.(WorkingScheduleServiceServer).UpdateWorkingScheduleRemoveAgents(ctx, req.(*UpdateWorkingScheduleRemoveAgentsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -569,8 +573,8 @@ var WorkingScheduleService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _WorkingScheduleService_UpdateWorkingScheduleAddAgents_Handler,
 		},
 		{
-			MethodName: "UpdateWorkingScheduleRemoveAgent",
-			Handler:    _WorkingScheduleService_UpdateWorkingScheduleRemoveAgent_Handler,
+			MethodName: "UpdateWorkingScheduleRemoveAgents",
+			Handler:    _WorkingScheduleService_UpdateWorkingScheduleRemoveAgents_Handler,
 		},
 		{
 			MethodName: "UpdateWorkingScheduleState",

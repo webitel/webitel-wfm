@@ -414,7 +414,7 @@ func TestSearchWorkingScheduleReadsFromStandby(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := ws.SearchWorkingSchedule(ctx, search); err != nil {
+	if _, err := ws.SearchWorkingSchedule(ctx, search, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -437,9 +437,10 @@ func TestWorkingScheduleWritesRunOnPrimary(t *testing.T) {
 			call: func(ws *WorkingSchedule) (int64, error) { return ws.DeleteWorkingSchedule(ctx, read) },
 			want: 7,
 		},
-		"remove agent": {
-			call: func(ws *WorkingSchedule) (int64, error) { return ws.UpdateWorkingScheduleRemoveAgent(ctx, read, 3) },
-			want: 3,
+		"remove agents": {
+			call: func(ws *WorkingSchedule) (int64, error) {
+				return 0, ws.UpdateWorkingScheduleRemoveAgents(ctx, read, []int64{3})
+			},
 		},
 	}
 
@@ -724,7 +725,7 @@ func TestForecastCalculationRouting(t *testing.T) {
 		},
 		"execute runs the procedure last saved": {
 			run: func(f *ForecastCalculation, tr *trace) (string, error) {
-				if _, err := f.ExecuteForecastCalculation(ctx, user, 7, 3, &model.FilterBetween{}, time.UTC); err != nil {
+				if _, err := f.ExecuteForecastCalculation(ctx, user, &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: 7}}, 3, &model.FilterBetween{}, time.UTC); err != nil {
 					return "", err
 				}
 
@@ -733,6 +734,19 @@ func TestForecastCalculationRouting(t *testing.T) {
 			// the lookup, read only, the timeout, the procedure lookup, its types, the procedure
 			asked:   []string{"primary", "primary", "primary", "primary", "primary", "primary"},
 			witness: "proc",
+		},
+		"execute runs a form as it is": {
+			run: func(f *ForecastCalculation, tr *trace) (string, error) {
+				item := &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: 7}, Procedure: "wfm.form"}
+				if _, err := f.ExecuteForecastCalculation(ctx, user, item, 3, &model.FilterBetween{}, time.UTC); err != nil {
+					return "", err
+				}
+
+				return tr.calls[len(tr.calls)-3].args[1].(string), nil
+			},
+			// read only, the timeout, the procedure lookup, its types, the procedure
+			asked:   []string{"primary", "primary", "primary", "primary", "primary"},
+			witness: "form",
 		},
 		"read": {
 			run: func(f *ForecastCalculation, _ *trace) (string, error) {

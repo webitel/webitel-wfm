@@ -150,6 +150,10 @@ func TestExecuteForecastCalculationOnPostgres(t *testing.T) {
 		return out.ID
 	}
 
+	saved := func(id int64) *model.ForecastCalculation {
+		return &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: id}}
+	}
+
 	for proc, want := range map[string]error{
 		"wfm.nope":              ErrForecastProcedureNotFound,
 		"wfm.fc_ok(); SELECT 1": ErrForecastProcedureNotFound,
@@ -201,7 +205,7 @@ func TestExecuteForecastCalculationOnPostgres(t *testing.T) {
 		{proc: "wfm.fc_edges", rows: 3},
 	} {
 		start := time.Now()
-		out, err := store.ExecuteForecastCalculation(ctx, user, ids[tt.proc], 1, &model.FilterBetween{}, time.UTC)
+		out, err := store.ExecuteForecastCalculation(ctx, user, saved(ids[tt.proc]), 1, &model.FilterBetween{}, time.UTC)
 
 		switch {
 		case tt.want != nil && (!errors.Is(err, tt.want) || errors.ID(err) != errors.ID(tt.want)):
@@ -215,7 +219,7 @@ func TestExecuteForecastCalculationOnPostgres(t *testing.T) {
 
 	// A column or a function missing inside the procedure is its own fault, not a call against the contract.
 	for _, proc := range []string{"wfm.fc_inner", "wfm.fc_inner_call", "wfm.fc_gone"} {
-		if _, err := store.ExecuteForecastCalculation(ctx, user, ids[proc], 1, &model.FilterBetween{}, time.UTC); err == nil || errors.Is(err, ErrForecastContract) {
+		if _, err := store.ExecuteForecastCalculation(ctx, user, saved(ids[proc]), 1, &model.FilterBetween{}, time.UTC); err == nil || errors.Is(err, ErrForecastContract) {
 			t.Fatalf("%s = %v, want the procedure's own error", proc, err)
 		}
 	}
@@ -232,7 +236,7 @@ func TestExecuteForecastCalculationOnPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := store.ExecuteForecastCalculation(ctx, user, form.ID, 1, &model.FilterBetween{}, time.UTC); !errors.Is(err, ErrForecastContract) {
+		if _, err := store.ExecuteForecastCalculation(ctx, user, saved(form.ID), 1, &model.FilterBetween{}, time.UTC); !errors.Is(err, ErrForecastContract) {
 			t.Fatalf("%s = %v, want %v", proc, err, ErrForecastContract)
 		}
 	}
@@ -244,7 +248,7 @@ AS $$ SELECT timestamptz '2026-10-01 09:00Z', 1 $$`); err != nil {
 		t.Fatal(err)
 	}
 
-	if out, err := store.ExecuteForecastCalculation(ctx, user, ids["wfm.fc_naive"], 1, &model.FilterBetween{}, time.UTC); err != nil || len(out) != 1 {
+	if out, err := store.ExecuteForecastCalculation(ctx, user, saved(ids["wfm.fc_naive"]), 1, &model.FilterBetween{}, time.UTC); err != nil || len(out) != 1 {
 		t.Fatalf("fixed wfm.fc_naive = %v, %v, want one hour", out, err)
 	}
 
@@ -254,17 +258,17 @@ AS $$ SELECT timestamptz '2026-10-01 09:00Z', 1 $$`); err != nil {
 		t.Fatal(err)
 	}
 
-	form, err := store.CreateForecastCalculation(ctx, user, &model.ForecastCalculation{
-		Name: "args", Procedure: "wfm.fc_args", Args: []string{"$__teamId()", "$__timeFrom()", "$__timeTo()", "$__timezone()", "x"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	from := time.Date(2026, 11, 10, 0, 0, 0, 0, kyiv)
 	day := &model.FilterBetween{From: pgtype.Timestamp{Time: from, Valid: true}, To: pgtype.Timestamp{Time: from.AddDate(0, 0, 1), Valid: true}}
 
-	out, err := store.ExecuteForecastCalculation(ctx, user, form.ID, 7, day, kyiv)
+	// A form runs as it is, not as saved: here over a saved one with another procedure and no arguments.
+	form := &model.ForecastCalculation{
+		DomainRecord: model.DomainRecord{ID: ids["wfm.fc_ok"]},
+		Procedure:    "wfm.fc_args",
+		Args:         []string{"$__teamId()", "$__timeFrom()", "$__timeTo()", "$__timezone()", "x"},
+	}
+
+	out, err := store.ExecuteForecastCalculation(ctx, user, form, 7, day, kyiv)
 	if err != nil || len(out) != 1 || !out[0].Timestamp.Time.Equal(from) || *out[0].Agents != 107 {
 		t.Fatalf("wfm.fc_args = %v, %v, want one hour at %s with 107 agents", out, err, from)
 	}
@@ -292,7 +296,7 @@ AS $$ SELECT timestamptz '2026-10-01 09:00Z', 1 $$`); err != nil {
 	waitCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
 
-	_, err = store.ExecuteForecastCalculation(waitCtx, user, ids["wfm.fc_ok"], 1, &model.FilterBetween{}, time.UTC)
+	_, err = store.ExecuteForecastCalculation(waitCtx, user, saved(ids["wfm.fc_ok"]), 1, &model.FilterBetween{}, time.UTC)
 
 	close(release)
 

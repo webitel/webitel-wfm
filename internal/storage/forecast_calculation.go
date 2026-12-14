@@ -52,7 +52,7 @@ type ForecastCalculationManager interface {
 	UpdateForecastCalculation(ctx context.Context, user *model.SignedInUser, in *model.ForecastCalculation) (*model.ForecastCalculation, error)
 	DeleteForecastCalculation(ctx context.Context, user *model.SignedInUser, id int64) (int64, error)
 
-	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error)
+	ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error)
 }
 
 type ForecastCalculation struct {
@@ -201,12 +201,14 @@ func (f *ForecastCalculation) DeleteForecastCalculation(ctx context.Context, use
 	return id, nil
 }
 
-func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, id, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error) {
-	// The Forecast block runs the procedure as it was last saved; a standby
-	// may still hold the previous one.
-	item, err := f.read(ctx, f.db.Primary(), user, &model.SearchItem{ID: id})
-	if err != nil {
-		return nil, err
+func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, user *model.SignedInUser, item *model.ForecastCalculation, teamID int64, forecast *model.FilterBetween, zone *time.Location) ([]*model.ForecastCalculationResult, error) {
+	// Only an id is the Forecast block, which runs the procedure as it was last saved; a standby may still hold the
+	// previous one. A form always has a procedure.
+	if item.Procedure == "" {
+		var err error
+		if item, err = f.read(ctx, f.db.Primary(), user, &model.SearchItem{ID: item.ID}); err != nil {
+			return nil, err
+		}
 	}
 
 	par, args := interpolateArguments(item.Args, user.DomainID, teamID, forecast, zone)
@@ -216,7 +218,7 @@ func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, us
 
 	var out []*model.ForecastCalculationResult
 
-	err = f.forecastDB.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+	err := f.forecastDB.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
 		// Per transaction, so a procedure cannot lift either for the next call; read only holds in SECURITY DEFINER too.
 		if err := tx.Primary().Exec(ctx, "SET TRANSACTION READ ONLY"); err != nil {
 			return err
