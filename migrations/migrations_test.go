@@ -356,8 +356,8 @@ VALUES (1, 1, 1, 'conditions', 1, `+values+`)`)
 	}
 }
 
-// Older databases still have a working condition view over workday_hours.
-func TestWorkdayHoursOverLeftoverView(t *testing.T) {
+// Older databases still have views the migrations stopped creating, one of them over workday_hours.
+func TestWorkdayHoursOverLeftoverViews(t *testing.T) {
 	db, p := newDB(t)
 	ctx := context.Background()
 
@@ -365,11 +365,22 @@ func TestWorkdayHoursOverLeftoverView(t *testing.T) {
 		t.Fatalf("up to 20261204120000: %v", err)
 	}
 
-	if err := commit(ctx, db, "CREATE VIEW wfm.working_condition_v AS SELECT id, workday_hours FROM wfm.working_condition"); err != nil {
-		t.Fatalf("leftover view: %v", err)
+	if err := commit(ctx, db,
+		"CREATE VIEW wfm.working_condition_v AS SELECT id, workday_hours FROM wfm.working_condition",
+		"CREATE VIEW wfm.shift_template_v AS SELECT id FROM wfm.shift_template",
+		"CREATE VIEW wfm.agent_working_conditions_v AS SELECT 1",
+		"CREATE VIEW wfm.agent_absence_v AS SELECT 1",
+	); err != nil {
+		t.Fatalf("leftover views: %v", err)
 	}
 
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up: %v", err)
+	}
+
+	var n int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pg_views WHERE schemaname = 'wfm'
+AND viewname IN ('working_condition_v', 'shift_template_v', 'agent_working_conditions_v', 'agent_absence_v')`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("views left = %d, %v; want none", n, err)
 	}
 }
