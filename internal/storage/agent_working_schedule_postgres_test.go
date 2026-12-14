@@ -55,8 +55,8 @@ INSERT INTO wfm.agent_working_schedule_pause (domain_id, created_by, agent_worki
 VALUES (1, 1, 10, 1, '2026-11-02 11:00+02', '2026-11-02 11:30+02');
 INSERT INTO wfm.agent_working_schedule_skill (domain_id, agent_working_schedule_id, skill_id, capacity, enabled)
 VALUES (1, 10, 1, NULL, true), (1, 11, 2, 3, false);
-INSERT INTO wfm.agent_absence (domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id)
-VALUES (1, 1, 1, '2026-11-04', 2, 1);
+INSERT INTO wfm.agent_absence (id, domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id)
+VALUES (7, 1, 1, 1, '2026-11-04', 2, 1);
 DELETE FROM directory.wbt_user WHERE id = 9;`
 
 func day(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
@@ -93,7 +93,7 @@ func cells(t *testing.T, in []*model.AgentWorkingSchedule) []string {
 			}
 
 			if cell.Absence != nil {
-				line += fmt.Sprintf(" absent %d", *cell.Absence)
+				line += fmt.Sprintf(" absent %d id%d", *cell.Absence, cell.AbsenceID)
 			}
 
 			for _, s := range cell.Shifts {
@@ -149,7 +149,7 @@ func TestSearchAgentWorkingScheduleOnPostgres(t *testing.T) {
 				"Olena 2026-11-03 | 12 22:00-06:00 on 11-03 v1 src2 run44 by admin",
 				"Olena 2026-11-05 locked",
 				"Olena 2026-11-09 | 13 09:00-17:00 on 11-09 v1 src1 by ",
-				"Taras 2026-11-04 absent 1",
+				"Taras 2026-11-04 absent 1 id7",
 			},
 		},
 		{
@@ -159,7 +159,7 @@ func TestSearchAgentWorkingScheduleOnPostgres(t *testing.T) {
 				"Ihor -",
 				"Olena 2026-11-03 | 12 22:00-06:00 on 11-03 v1 src2 run44 by admin",
 				"Olena 2026-11-05 locked",
-				"Taras 2026-11-04 absent 1",
+				"Taras 2026-11-04 absent 1 id7",
 			},
 		},
 		{
@@ -196,7 +196,7 @@ func TestSearchAgentWorkingScheduleOnPostgres(t *testing.T) {
 		{
 			name:   "by agent",
 			search: model.AgentWorkingScheduleSearch{SearchItem: model.SearchItem{Date: period(1, 30)}, AgentIDs: []int64{2}},
-			want:   []string{"Taras 2026-11-04 absent 1"},
+			want:   []string{"Taras 2026-11-04 absent 1 id7"},
 		},
 	}
 
