@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"testing"
@@ -148,5 +149,47 @@ func TestPlanAndCancelWorkingScheduleOnPostgres(t *testing.T) {
 
 	if never.LastPlanning != nil || never.HasShifts {
 		t.Errorf("never planned: %+v, has shifts %t", never.LastPlanning, never.HasShifts)
+	}
+}
+
+// A shift write that waited on Plan's lock refuses once Plan commits: the snapshot it locked with did not have the job.
+func TestPlanRefusesAWriteThatWaitedOnItOnPostgres(t *testing.T) {
+	db, conn := newPostgres(t, planSeed)
+	ctx := context.Background()
+	user := &model.SignedInUser{ID: 1, DomainID: 1}
+	shift := []*model.Shift{shiftAt(t, 3, "2026-11-02 09:00+02", "2026-11-02 17:00+02")}
+
+	plan, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = plan.Rollback(ctx) })
+
+	if _, err := plan.Exec(ctx, "SELECT 1 FROM wfm.working_schedule WHERE id = 3 FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := plan.Exec(ctx, "INSERT INTO wfm.job (kind, domain_id, working_schedule_id, created_by) VALUES ('planning', 1, 3, 1)"); err != nil {
+		t.Fatal(err)
+	}
+
+	written := make(chan error, 1)
+
+	go func() {
+		_, err := NewAgentWorkingSchedule(db).CreateShifts(ctx, user, 3, shift)
+		written <- err
+	}()
+
+	if !waitForLockWait(t, ctx, db, 1) {
+		t.Fatal("the shift write does not wait for Plan")
+	}
+
+	if err := plan.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-written; !errors.Is(err, ErrWorkingSchedulePlanning) {
+		t.Errorf("write after Plan committed: %v, want %v", err, ErrWorkingSchedulePlanning)
 	}
 }

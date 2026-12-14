@@ -870,7 +870,7 @@
           "type": "string",
           "format": "int64"
         },
-        "errorCode": {
+        "errorId": {
           "type": "string",
           "description": "Of a failed job: service.job.timeout, service.planning.forecast_procedure,\nservice.planning.forecast_format or service.job.failed."
         }

@@ -304,7 +304,6 @@ type shiftSchedule struct {
 	StartDate time.Time                  `db:"start_date_at"`
 	EndDate   time.Time                  `db:"end_date_at"`
 	TimeZone  string                     `db:"time_zone"`
-	Planning  bool                       `db:"planning"`
 
 	zone *time.Location
 }
@@ -328,10 +327,14 @@ const (
 	lockUpdate rowLock = "UPDATE"
 )
 
+const schedulePlanningSQL = `
+SELECT EXISTS (SELECT 1
+               FROM wfm.job
+               WHERE domain_id = $1 AND working_schedule_id = $2 AND kind = 'planning' AND state IN ('queued', 'running'))`
+
 // lockSchedule reads the schedule under a row lock and refuses one being planned; the caller checks its state.
 func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, lock rowLock) (*shiftSchedule, error) {
-	q := builder.Select("ws.state", "ws.ver", "ws.team_id", "ws.calendar_id", "ws.start_date_at", "ws.end_date_at", "tz.sys_name AS time_zone",
-		"EXISTS (SELECT 1 FROM wfm.job j WHERE j.domain_id = ws.domain_id AND j.working_schedule_id = ws.id AND j.kind = 'planning' AND j.state IN ('queued', 'running')) AS planning").
+	q := builder.Select("ws.state", "ws.ver", "ws.team_id", "ws.calendar_id", "ws.start_date_at", "ws.end_date_at", "tz.sys_name AS time_zone").
 		From("wfm.working_schedule ws").
 		Join("flow.calendar c", "c.id = ws.calendar_id").
 		Join("flow.calendar_timezones tz", "tz.id = c.timezone_id")
@@ -342,7 +345,13 @@ func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, 
 		return nil, err
 	}
 
-	if schedule.Planning {
+	// A statement of its own: the lock's snapshot predates a job queued while it waited.
+	var planning bool
+	if err := tx.Primary().Get(ctx, &planning, schedulePlanningSQL, domainID, scheduleID); err != nil {
+		return nil, err
+	}
+
+	if planning {
 		return nil, errors.Wrap(ErrWorkingSchedulePlanning, errors.WithValue("working_schedule_id", scheduleID))
 	}
 

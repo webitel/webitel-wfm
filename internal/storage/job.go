@@ -21,7 +21,7 @@ var (
 const jobAttempts = 2
 
 const jobColumns = `id, kind, state, domain_id, working_schedule_id, created_by, created_ip, created_at, scheduled_for,
-    locked_by, locked_until, attempts, started_at, finished_at, error, error_code, result`
+    locked_by, locked_until, attempts, started_at, finished_at, error, error_id, result`
 
 // Either unique index leaves no row: an active job of the schedule, or a periodic run already queued.
 const enqueueJobSQL = `
@@ -63,7 +63,7 @@ RETURNING id`
 
 const failJobSQL = `
 UPDATE wfm.job
-SET state = 'failed', error_code = $3, error = $4, finished_at = now(), locked_by = NULL, locked_until = NULL
+SET state = 'failed', error_id = $3, error = $4, finished_at = now(), locked_by = NULL, locked_until = NULL
 WHERE id = $1 AND state = 'running' AND locked_by = $2
 RETURNING id`
 

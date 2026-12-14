@@ -104,7 +104,7 @@ func TestSearchAgentsWorkingScheduleResponse(t *testing.T) {
 			Schedule: []*model.AgentSchedule{
 				{Date: day("2026-11-02"), Locked: true, Shifts: []*model.AgentScheduleShift{
 					{DomainRecord: model.DomainRecord{ID: 10}, StartAt: at("2026-11-02T07:00:00Z"), EndAt: at("2026-11-02T11:00:00Z"), WorkingDate: day("2026-11-02"), Source: 1},
-					{DomainRecord: model.DomainRecord{ID: 11}, StartAt: at("2026-11-02T20:00:00Z"), EndAt: at("2026-11-03T04:00:00Z"), WorkingDate: day("2026-11-02"), Source: 2, PlannerRunID: &run},
+					{DomainRecord: model.DomainRecord{ID: 11}, StartAt: at("2026-11-02T20:00:00Z"), EndAt: at("2026-11-03T04:00:00Z"), WorkingDate: day("2026-11-02"), Source: 2, PlanningJobID: &run},
 				}},
 				{Date: day("2026-11-04"), Absence: &dayOff},
 			},
@@ -125,7 +125,7 @@ func TestSearchAgentsWorkingScheduleResponse(t *testing.T) {
 
 	night := cells[0].GetShifts()[1]
 	if night.GetStartAt() != at("2026-11-02T20:00:00Z").UnixMilli() || night.GetWorkingDate() != utcDay(2026, 11, 2) ||
-		night.GetSource() != pb.ShiftSource_SHIFT_SOURCE_PLANNER || night.GetPlannerRunId() != 44 {
+		night.GetSource() != pb.ShiftSource_SHIFT_SOURCE_PLANNER || night.GetPlanningJobId() != 44 {
 		t.Errorf("night shift = %v", night)
 	}
 

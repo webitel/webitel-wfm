@@ -1721,9 +1721,9 @@ components:
                     type: integer
                     description: Set by the server.
                     format: enum
-                plannerRunId:
+                planningJobId:
                     type: string
-                    description: 'Set by the server for a planner''s shift: the planning run that wrote it.'
+                    description: 'Set by the server for a planner''s shift: the planning job that wrote it.'
         AgentScheduleShiftPause:
             type: object
             properties:
@@ -2260,7 +2260,7 @@ components:
                     type: string
                 finishedAt:
                     type: string
-                errorCode:
+                errorId:
                     type: string
                     description: |-
                         Of a failed job: service.job.timeout, service.planning.forecast_procedure,

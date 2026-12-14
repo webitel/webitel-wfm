@@ -1622,7 +1622,7 @@ type PlanningJob struct {
 	FinishedAt int64                  `protobuf:"varint,5,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	// Of a failed job: service.job.timeout, service.planning.forecast_procedure,
 	// service.planning.forecast_format or service.job.failed.
-	ErrorCode     string `protobuf:"bytes,6,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorId       string `protobuf:"bytes,6,opt,name=error_id,json=errorId,proto3" json:"error_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1692,9 +1692,9 @@ func (x *PlanningJob) GetFinishedAt() int64 {
 	return 0
 }
 
-func (x *PlanningJob) GetErrorCode() string {
+func (x *PlanningJob) GetErrorId() string {
 	if x != nil {
-		return x.ErrorCode
+		return x.ErrorId
 	}
 	return ""
 }
@@ -2020,7 +2020,7 @@ const file_working_schedule_proto_rawDesc = "" +
 	"$CancelWorkingSchedulePlanningRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id\"K\n" +
 	"%CancelWorkingSchedulePlanningResponse\x12\"\n" +
-	"\x03job\x18\x01 \x01(\v2\x10.wfm.PlanningJobR\x03job\"\xdb\x01\n" +
+	"\x03job\x18\x01 \x01(\v2\x10.wfm.PlanningJobR\x03job\"\xd7\x01\n" +
 	"\vPlanningJob\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.wfm.PlanningJobStateR\x05state\x120\n" +
@@ -2029,9 +2029,8 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\x03R\tcreatedAt\x12\x1f\n" +
 	"\vfinished_at\x18\x05 \x01(\x03R\n" +
-	"finishedAt\x12\x1d\n" +
-	"\n" +
-	"error_code\x18\x06 \x01(\tR\terrorCode\"\x88\b\n" +
+	"finishedAt\x12\x19\n" +
+	"\berror_id\x18\x06 \x01(\tR\aerrorId\"\x88\b\n" +
 	"\x0fWorkingSchedule\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\x03R\bdomainId\x12\x1d\n" +

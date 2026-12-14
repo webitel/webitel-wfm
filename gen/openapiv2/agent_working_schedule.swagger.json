@@ -337,10 +337,10 @@
                       "$ref": "#/definitions/wfmShiftSource",
                       "description": "Set by the server."
                     },
-                    "plannerRunId": {
+                    "planningJobId": {
                       "type": "string",
                       "format": "int64",
-                      "description": "Set by the server for a planner's shift: the planning run that wrote it."
+                      "description": "Set by the server for a planner's shift: the planning job that wrote it."
                     }
                   },
                   "description": "The shift with its id and the etag from a read. start_at, end_at, pauses and skills are\nwritten; the server sets the rest.",
@@ -486,10 +486,10 @@
           "$ref": "#/definitions/wfmShiftSource",
           "description": "Set by the server."
         },
-        "plannerRunId": {
+        "planningJobId": {
           "type": "string",
           "format": "int64",
-          "description": "Set by the server for a planner's shift: the planning run that wrote it."
+          "description": "Set by the server for a planner's shift: the planning job that wrote it."
         }
       }
     },

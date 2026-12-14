@@ -53,7 +53,7 @@ FROM wfm.working_schedule t
     ) ac ON true
          LEFT JOIN LATERAL (
     SELECT jsonb_build_object('id', j.id, 'state', j.state, 'created_by', call_center.cc_get_lookup(ju.id, ju.name),
-                              'created_at', j.created_at, 'finished_at', j.finished_at, 'error_code', j.error_code) AS last_planning
+                              'created_at', j.created_at, 'finished_at', j.finished_at, 'error_id', j.error_id) AS last_planning
     FROM wfm.job j
              LEFT JOIN directory.wbt_user ju ON ju.id = j.created_by
     WHERE j.domain_id = t.domain_id

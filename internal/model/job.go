@@ -41,7 +41,7 @@ type Job struct {
 	StartedAt         *time.Time      `db:"started_at"`
 	FinishedAt        *time.Time      `db:"finished_at"`
 	Error             *string         `db:"error"`
-	ErrorCode         *string         `db:"error_code"`
+	ErrorID           *string         `db:"error_id"`
 	Result            json.RawMessage `db:"result"`
 }
 
@@ -52,7 +52,7 @@ type PlanningJob struct {
 	CreatedBy  *LookupItem `json:"created_by"`
 	CreatedAt  time.Time   `json:"created_at"`
 	FinishedAt *time.Time  `json:"finished_at"`
-	ErrorCode  *string     `json:"error_code"`
+	ErrorID    *string     `json:"error_id"`
 }
 
 func (j *PlanningJob) MarshalProto() *pb.PlanningJob {
@@ -71,8 +71,8 @@ func (j *PlanningJob) MarshalProto() *pb.PlanningJob {
 		out.FinishedAt = j.FinishedAt.UnixMilli()
 	}
 
-	if j.ErrorCode != nil {
-		out.ErrorCode = *j.ErrorCode
+	if j.ErrorID != nil {
+		out.ErrorId = *j.ErrorID
 	}
 
 	return out

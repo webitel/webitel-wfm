@@ -47,14 +47,14 @@ func (a *AgentScheduleShiftSkill) MarshalProto() *pb.AgentScheduleShiftSkill {
 type AgentScheduleShift struct {
 	DomainRecord
 
-	StartAt      time.Time                  `json:"start_at"`
-	EndAt        time.Time                  `json:"end_at"`
-	WorkingDate  pgtype.Date                `json:"working_date"`
-	Ver          int32                      `json:"ver"`
-	Source       int16                      `json:"source"`
-	PlannerRunID *int64                     `json:"planner_run_id"`
-	Pauses       []*AgentScheduleShiftPause `json:"pauses"`
-	Skills       []*AgentScheduleShiftSkill `json:"skills"`
+	StartAt       time.Time                  `json:"start_at"`
+	EndAt         time.Time                  `json:"end_at"`
+	WorkingDate   pgtype.Date                `json:"working_date"`
+	Ver           int32                      `json:"ver"`
+	Source        int16                      `json:"source"`
+	PlanningJobID *int64                     `json:"planning_job_id"`
+	Pauses        []*AgentScheduleShiftPause `json:"pauses"`
+	Skills        []*AgentScheduleShiftSkill `json:"skills"`
 }
 
 func (a *AgentScheduleShift) MarshalProto() *pb.AgentScheduleShift {
@@ -83,8 +83,8 @@ func (a *AgentScheduleShift) MarshalProto() *pb.AgentScheduleShift {
 		Skills:      skills,
 	}
 
-	if a.PlannerRunID != nil {
-		out.PlannerRunId = *a.PlannerRunID
+	if a.PlanningJobID != nil {
+		out.PlanningJobId = *a.PlanningJobID
 	}
 
 	out.Etag, _ = etag.EncodeEtag(etag.EtagWorkingScheduleShift, a.ID, a.Ver)

@@ -97,7 +97,7 @@ func TestUpdateWorkingScheduleIsScopedToOneRow(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			update, updateArgs := (*sql)[1], (*args)[1]
+			update, updateArgs := (*sql)[2], (*args)[2]
 
 			scoped := regexp.MustCompile(`UPDATE wfm\.working_schedule SET .*\bver = ver \+ 1 WHERE domain_id = (\$\d+) AND id = (\$\d+) AND ver = (\$\d+) RETURNING id`)
 
@@ -156,7 +156,7 @@ func TestUpdateWorkingScheduleMissIsConflictOnlyWhileTheRowExists(t *testing.T) 
 		want       error
 		statements int
 	}{
-		"row at another version": {want: ErrWorkingScheduleVersionConflict, statements: 2},
+		"row at another version": {want: ErrWorkingScheduleVersionConflict, statements: 3},
 		"row gone":               {gone: true, want: dbsql.ErrNoRows, statements: 1},
 	} {
 		t.Run(name, func(t *testing.T) {

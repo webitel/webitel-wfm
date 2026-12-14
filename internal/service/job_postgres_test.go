@@ -137,7 +137,7 @@ func rowOf(t *testing.T, conn *pgx.Conn, id int64) jobRow {
 	t.Helper()
 
 	var r jobRow
-	if err := conn.QueryRow(context.Background(), "SELECT state, attempts, locked_by, error_code, error, coalesce(result::text, '') FROM wfm.job WHERE id = $1", id).
+	if err := conn.QueryRow(context.Background(), "SELECT state, attempts, locked_by, error_id, error, coalesce(result::text, '') FROM wfm.job WHERE id = $1", id).
 		Scan(&r.state, &r.attempts, &r.owner, &r.code, &r.error, &r.result); err != nil {
 		t.Fatal(err)
 	}

@@ -59,8 +59,8 @@ func jobByID(t *testing.T, conn *pgx.Conn, id int64) *model.Job {
 	t.Helper()
 
 	var job model.Job
-	if err := conn.QueryRow(context.Background(), `SELECT state, locked_by, locked_until, attempts, finished_at, error, error_code, result FROM wfm.job WHERE id = $1`, id).
-		Scan(&job.State, &job.LockedBy, &job.LockedUntil, &job.Attempts, &job.FinishedAt, &job.Error, &job.ErrorCode, &job.Result); err != nil {
+	if err := conn.QueryRow(context.Background(), `SELECT state, locked_by, locked_until, attempts, finished_at, error, error_id, result FROM wfm.job WHERE id = $1`, id).
+		Scan(&job.State, &job.LockedBy, &job.LockedUntil, &job.Attempts, &job.FinishedAt, &job.Error, &job.ErrorID, &job.Result); err != nil {
 		t.Fatal(err)
 	}
 
@@ -329,7 +329,7 @@ func TestFinishJobOnlyByItsOwnerOnPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := jobByID(t, conn, failed.ID); got.State != model.JobStateFailed || *got.Error != "boom" || *got.ErrorCode != "service.job.failed" || got.LockedBy != nil || got.FinishedAt == nil {
+	if got := jobByID(t, conn, failed.ID); got.State != model.JobStateFailed || *got.Error != "boom" || *got.ErrorID != "service.job.failed" || got.LockedBy != nil || got.FinishedAt == nil {
 		t.Fatalf("failed %+v", got)
 	}
 }
