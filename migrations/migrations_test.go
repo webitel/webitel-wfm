@@ -179,12 +179,12 @@ func TestShiftModel(t *testing.T) {
 		want  string // the constraint that refuses the transaction, empty when it commits
 	}{
 		{
-			name:  "a shift of 24 hours",
-			stmts: []string{shift(1, "2026-11-02 08:00Z", "2026-11-03 08:00Z")},
+			name:  "a shift of 25 hours",
+			stmts: []string{shift(1, "2026-11-02 08:00Z", "2026-11-03 09:00Z")},
 		},
 		{
-			name:  "a shift over 24 hours",
-			stmts: []string{shift(1, "2026-11-02 08:00Z", "2026-11-03 08:00:01Z")},
+			name:  "a shift over 25 hours",
+			stmts: []string{shift(1, "2026-11-02 08:00Z", "2026-11-03 09:00:01Z")},
 			want:  "agent_working_schedule_duration_check",
 		},
 		{

@@ -512,7 +512,8 @@ func (x *DeleteShiftTemplateResponse) GetId() int64 {
 	return 0
 }
 
-// Minutes from midnight; an end before the start crosses midnight.
+// ShiftTemplateTime is one shift of a day, in minutes from midnight. An end before the
+// start crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.
 type ShiftTemplateTime struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Start         int32                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`

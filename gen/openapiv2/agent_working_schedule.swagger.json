@@ -717,7 +717,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/wfmShiftTemplateRange"
+            "$ref": "#/definitions/wfmShiftTemplateTime"
           }
         }
       },
@@ -742,7 +742,7 @@
       },
       "description": "ShiftTemplatePause is a pause of every day at a wall-clock time. In a range that\ncrosses midnight, a pause after 00:00 belongs to the shift of the previous day."
     },
-    "wfmShiftTemplateRange": {
+    "wfmShiftTemplateTime": {
       "type": "object",
       "properties": {
         "start": {
@@ -754,7 +754,7 @@
           "format": "int32"
         }
       },
-      "description": "ShiftTemplateRange is one shift of a day, in minutes from midnight. An end before the\nstart crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on."
+      "description": "ShiftTemplateTime is one shift of a day, in minutes from midnight. An end before the\nstart crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on."
     },
     "wfmUpdateAgentWorkingScheduleShiftResponse": {
       "type": "object",

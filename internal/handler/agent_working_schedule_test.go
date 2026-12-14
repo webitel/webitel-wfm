@@ -293,8 +293,8 @@ func TestCreateAgentsWorkingScheduleShiftsPassesTheTemplate(t *testing.T) {
 		Date:              &pb.DateRange{From: utcDay(2026, 11, 9), To: utcDay(2026, 11, 15)},
 		Agents:            []*pb.LookupEntity{{Id: 4}, {Id: 5}},
 		Days: map[int64]*pb.ShiftTemplateDay{
-			1: {Ranges: []*pb.ShiftTemplateRange{{Start: 540, End: 780}, {Start: 840, End: 1020}}},
-			6: {Ranges: []*pb.ShiftTemplateRange{{Start: 1320, End: 360}}},
+			1: {Ranges: []*pb.ShiftTemplateTime{{Start: 540, End: 780}, {Start: 840, End: 1020}}},
+			6: {Ranges: []*pb.ShiftTemplateTime{{Start: 1320, End: 360}}},
 		},
 		Pauses: []*pb.ShiftTemplatePause{{Start: 600, Duration: 15, Cause: &pb.LookupEntity{Id: 3}}, {Start: 120, Duration: 30}},
 		Skills: []*pb.AgentScheduleShiftSkill{{Skill: &pb.LookupEntity{Id: 9}, Enabled: true}},

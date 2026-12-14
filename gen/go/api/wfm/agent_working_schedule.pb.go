@@ -171,7 +171,7 @@ func (x *CreateAgentsWorkingScheduleShiftsRequest) GetSkills() []*AgentScheduleS
 // on different skills at different hours.
 type ShiftTemplateDay struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Ranges        []*ShiftTemplateRange  `protobuf:"bytes,1,rep,name=ranges,proto3" json:"ranges,omitempty"`
+	Ranges        []*ShiftTemplateTime   `protobuf:"bytes,1,rep,name=ranges,proto3" json:"ranges,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -206,65 +206,11 @@ func (*ShiftTemplateDay) Descriptor() ([]byte, []int) {
 	return file_agent_working_schedule_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ShiftTemplateDay) GetRanges() []*ShiftTemplateRange {
+func (x *ShiftTemplateDay) GetRanges() []*ShiftTemplateTime {
 	if x != nil {
 		return x.Ranges
 	}
 	return nil
-}
-
-// ShiftTemplateRange is one shift of a day, in minutes from midnight. An end before the
-// start crosses midnight: 1320 to 360 is 22:00 to 06:00, a shift of the day it starts on.
-type ShiftTemplateRange struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Start         int32                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
-	End           int32                  `protobuf:"varint,2,opt,name=end,proto3" json:"end,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ShiftTemplateRange) Reset() {
-	*x = ShiftTemplateRange{}
-	mi := &file_agent_working_schedule_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ShiftTemplateRange) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ShiftTemplateRange) ProtoMessage() {}
-
-func (x *ShiftTemplateRange) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ShiftTemplateRange.ProtoReflect.Descriptor instead.
-func (*ShiftTemplateRange) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ShiftTemplateRange) GetStart() int32 {
-	if x != nil {
-		return x.Start
-	}
-	return 0
-}
-
-func (x *ShiftTemplateRange) GetEnd() int32 {
-	if x != nil {
-		return x.End
-	}
-	return 0
 }
 
 // ShiftTemplatePause is a pause of every day at a wall-clock time. In a range that
@@ -282,7 +228,7 @@ type ShiftTemplatePause struct {
 
 func (x *ShiftTemplatePause) Reset() {
 	*x = ShiftTemplatePause{}
-	mi := &file_agent_working_schedule_proto_msgTypes[3]
+	mi := &file_agent_working_schedule_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -294,7 +240,7 @@ func (x *ShiftTemplatePause) String() string {
 func (*ShiftTemplatePause) ProtoMessage() {}
 
 func (x *ShiftTemplatePause) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[3]
+	mi := &file_agent_working_schedule_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -307,7 +253,7 @@ func (x *ShiftTemplatePause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShiftTemplatePause.ProtoReflect.Descriptor instead.
 func (*ShiftTemplatePause) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{3}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ShiftTemplatePause) GetStart() int32 {
@@ -343,7 +289,7 @@ type CreateAgentsWorkingScheduleShiftsResponse struct {
 
 func (x *CreateAgentsWorkingScheduleShiftsResponse) Reset() {
 	*x = CreateAgentsWorkingScheduleShiftsResponse{}
-	mi := &file_agent_working_schedule_proto_msgTypes[4]
+	mi := &file_agent_working_schedule_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -355,7 +301,7 @@ func (x *CreateAgentsWorkingScheduleShiftsResponse) String() string {
 func (*CreateAgentsWorkingScheduleShiftsResponse) ProtoMessage() {}
 
 func (x *CreateAgentsWorkingScheduleShiftsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[4]
+	mi := &file_agent_working_schedule_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,7 +314,7 @@ func (x *CreateAgentsWorkingScheduleShiftsResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use CreateAgentsWorkingScheduleShiftsResponse.ProtoReflect.Descriptor instead.
 func (*CreateAgentsWorkingScheduleShiftsResponse) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{4}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateAgentsWorkingScheduleShiftsResponse) GetItems() []*AgentWorkingSchedule {
@@ -397,7 +343,7 @@ type UpdateAgentWorkingScheduleShiftRequest struct {
 
 func (x *UpdateAgentWorkingScheduleShiftRequest) Reset() {
 	*x = UpdateAgentWorkingScheduleShiftRequest{}
-	mi := &file_agent_working_schedule_proto_msgTypes[5]
+	mi := &file_agent_working_schedule_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -409,7 +355,7 @@ func (x *UpdateAgentWorkingScheduleShiftRequest) String() string {
 func (*UpdateAgentWorkingScheduleShiftRequest) ProtoMessage() {}
 
 func (x *UpdateAgentWorkingScheduleShiftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[5]
+	mi := &file_agent_working_schedule_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -422,7 +368,7 @@ func (x *UpdateAgentWorkingScheduleShiftRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpdateAgentWorkingScheduleShiftRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAgentWorkingScheduleShiftRequest) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{5}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UpdateAgentWorkingScheduleShiftRequest) GetWorkingScheduleId() int64 {
@@ -448,7 +394,7 @@ type UpdateAgentWorkingScheduleShiftResponse struct {
 
 func (x *UpdateAgentWorkingScheduleShiftResponse) Reset() {
 	*x = UpdateAgentWorkingScheduleShiftResponse{}
-	mi := &file_agent_working_schedule_proto_msgTypes[6]
+	mi := &file_agent_working_schedule_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +406,7 @@ func (x *UpdateAgentWorkingScheduleShiftResponse) String() string {
 func (*UpdateAgentWorkingScheduleShiftResponse) ProtoMessage() {}
 
 func (x *UpdateAgentWorkingScheduleShiftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[6]
+	mi := &file_agent_working_schedule_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +419,7 @@ func (x *UpdateAgentWorkingScheduleShiftResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use UpdateAgentWorkingScheduleShiftResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAgentWorkingScheduleShiftResponse) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{6}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateAgentWorkingScheduleShiftResponse) GetShift() *AgentScheduleShift {
@@ -495,7 +441,7 @@ type DeleteAgentWorkingScheduleShiftRequest struct {
 
 func (x *DeleteAgentWorkingScheduleShiftRequest) Reset() {
 	*x = DeleteAgentWorkingScheduleShiftRequest{}
-	mi := &file_agent_working_schedule_proto_msgTypes[7]
+	mi := &file_agent_working_schedule_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -507,7 +453,7 @@ func (x *DeleteAgentWorkingScheduleShiftRequest) String() string {
 func (*DeleteAgentWorkingScheduleShiftRequest) ProtoMessage() {}
 
 func (x *DeleteAgentWorkingScheduleShiftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[7]
+	mi := &file_agent_working_schedule_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -520,7 +466,7 @@ func (x *DeleteAgentWorkingScheduleShiftRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use DeleteAgentWorkingScheduleShiftRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAgentWorkingScheduleShiftRequest) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{7}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DeleteAgentWorkingScheduleShiftRequest) GetWorkingScheduleId() int64 {
@@ -553,7 +499,7 @@ type DeleteAgentWorkingScheduleShiftResponse struct {
 
 func (x *DeleteAgentWorkingScheduleShiftResponse) Reset() {
 	*x = DeleteAgentWorkingScheduleShiftResponse{}
-	mi := &file_agent_working_schedule_proto_msgTypes[8]
+	mi := &file_agent_working_schedule_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +511,7 @@ func (x *DeleteAgentWorkingScheduleShiftResponse) String() string {
 func (*DeleteAgentWorkingScheduleShiftResponse) ProtoMessage() {}
 
 func (x *DeleteAgentWorkingScheduleShiftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[8]
+	mi := &file_agent_working_schedule_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +524,7 @@ func (x *DeleteAgentWorkingScheduleShiftResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use DeleteAgentWorkingScheduleShiftResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAgentWorkingScheduleShiftResponse) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{8}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteAgentWorkingScheduleShiftResponse) GetId() int64 {
@@ -605,7 +551,7 @@ type SearchAgentsWorkingScheduleRequest struct {
 
 func (x *SearchAgentsWorkingScheduleRequest) Reset() {
 	*x = SearchAgentsWorkingScheduleRequest{}
-	mi := &file_agent_working_schedule_proto_msgTypes[9]
+	mi := &file_agent_working_schedule_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +563,7 @@ func (x *SearchAgentsWorkingScheduleRequest) String() string {
 func (*SearchAgentsWorkingScheduleRequest) ProtoMessage() {}
 
 func (x *SearchAgentsWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[9]
+	mi := &file_agent_working_schedule_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +576,7 @@ func (x *SearchAgentsWorkingScheduleRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SearchAgentsWorkingScheduleRequest.ProtoReflect.Descriptor instead.
 func (*SearchAgentsWorkingScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{9}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SearchAgentsWorkingScheduleRequest) GetWorkingScheduleId() int64 {
@@ -705,7 +651,7 @@ type SearchAgentsWorkingScheduleResponse struct {
 
 func (x *SearchAgentsWorkingScheduleResponse) Reset() {
 	*x = SearchAgentsWorkingScheduleResponse{}
-	mi := &file_agent_working_schedule_proto_msgTypes[10]
+	mi := &file_agent_working_schedule_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -717,7 +663,7 @@ func (x *SearchAgentsWorkingScheduleResponse) String() string {
 func (*SearchAgentsWorkingScheduleResponse) ProtoMessage() {}
 
 func (x *SearchAgentsWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[10]
+	mi := &file_agent_working_schedule_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -730,7 +676,7 @@ func (x *SearchAgentsWorkingScheduleResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SearchAgentsWorkingScheduleResponse.ProtoReflect.Descriptor instead.
 func (*SearchAgentsWorkingScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{10}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SearchAgentsWorkingScheduleResponse) GetHolidays() []*Holiday {
@@ -781,7 +727,7 @@ type ScheduleCalendar struct {
 
 func (x *ScheduleCalendar) Reset() {
 	*x = ScheduleCalendar{}
-	mi := &file_agent_working_schedule_proto_msgTypes[11]
+	mi := &file_agent_working_schedule_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -793,7 +739,7 @@ func (x *ScheduleCalendar) String() string {
 func (*ScheduleCalendar) ProtoMessage() {}
 
 func (x *ScheduleCalendar) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[11]
+	mi := &file_agent_working_schedule_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -806,7 +752,7 @@ func (x *ScheduleCalendar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleCalendar.ProtoReflect.Descriptor instead.
 func (*ScheduleCalendar) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{11}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ScheduleCalendar) GetTimeZone() string {
@@ -833,7 +779,7 @@ type CalendarDay struct {
 
 func (x *CalendarDay) Reset() {
 	*x = CalendarDay{}
-	mi := &file_agent_working_schedule_proto_msgTypes[12]
+	mi := &file_agent_working_schedule_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -845,7 +791,7 @@ func (x *CalendarDay) String() string {
 func (*CalendarDay) ProtoMessage() {}
 
 func (x *CalendarDay) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[12]
+	mi := &file_agent_working_schedule_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -858,7 +804,7 @@ func (x *CalendarDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarDay.ProtoReflect.Descriptor instead.
 func (*CalendarDay) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{12}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CalendarDay) GetRanges() []*CalendarRange {
@@ -878,7 +824,7 @@ type CalendarRange struct {
 
 func (x *CalendarRange) Reset() {
 	*x = CalendarRange{}
-	mi := &file_agent_working_schedule_proto_msgTypes[13]
+	mi := &file_agent_working_schedule_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -890,7 +836,7 @@ func (x *CalendarRange) String() string {
 func (*CalendarRange) ProtoMessage() {}
 
 func (x *CalendarRange) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[13]
+	mi := &file_agent_working_schedule_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -903,7 +849,7 @@ func (x *CalendarRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarRange.ProtoReflect.Descriptor instead.
 func (*CalendarRange) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{13}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CalendarRange) GetStart() int32 {
@@ -931,7 +877,7 @@ type Holiday struct {
 
 func (x *Holiday) Reset() {
 	*x = Holiday{}
-	mi := &file_agent_working_schedule_proto_msgTypes[14]
+	mi := &file_agent_working_schedule_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -943,7 +889,7 @@ func (x *Holiday) String() string {
 func (*Holiday) ProtoMessage() {}
 
 func (x *Holiday) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[14]
+	mi := &file_agent_working_schedule_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -956,7 +902,7 @@ func (x *Holiday) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Holiday.ProtoReflect.Descriptor instead.
 func (*Holiday) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{14}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Holiday) GetDate() int64 {
@@ -991,7 +937,7 @@ type AgentScheduleShiftPause struct {
 
 func (x *AgentScheduleShiftPause) Reset() {
 	*x = AgentScheduleShiftPause{}
-	mi := &file_agent_working_schedule_proto_msgTypes[15]
+	mi := &file_agent_working_schedule_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +949,7 @@ func (x *AgentScheduleShiftPause) String() string {
 func (*AgentScheduleShiftPause) ProtoMessage() {}
 
 func (x *AgentScheduleShiftPause) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[15]
+	mi := &file_agent_working_schedule_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +962,7 @@ func (x *AgentScheduleShiftPause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentScheduleShiftPause.ProtoReflect.Descriptor instead.
 func (*AgentScheduleShiftPause) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{15}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AgentScheduleShiftPause) GetId() int64 {
@@ -1094,7 +1040,7 @@ type AgentScheduleShiftSkill struct {
 
 func (x *AgentScheduleShiftSkill) Reset() {
 	*x = AgentScheduleShiftSkill{}
-	mi := &file_agent_working_schedule_proto_msgTypes[16]
+	mi := &file_agent_working_schedule_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1052,7 @@ func (x *AgentScheduleShiftSkill) String() string {
 func (*AgentScheduleShiftSkill) ProtoMessage() {}
 
 func (x *AgentScheduleShiftSkill) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[16]
+	mi := &file_agent_working_schedule_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1065,7 @@ func (x *AgentScheduleShiftSkill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentScheduleShiftSkill.ProtoReflect.Descriptor instead.
 func (*AgentScheduleShiftSkill) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{16}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AgentScheduleShiftSkill) GetSkill() *LookupEntity {
@@ -1165,7 +1111,7 @@ type AgentScheduleShift struct {
 
 func (x *AgentScheduleShift) Reset() {
 	*x = AgentScheduleShift{}
-	mi := &file_agent_working_schedule_proto_msgTypes[17]
+	mi := &file_agent_working_schedule_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1177,7 +1123,7 @@ func (x *AgentScheduleShift) String() string {
 func (*AgentScheduleShift) ProtoMessage() {}
 
 func (x *AgentScheduleShift) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[17]
+	mi := &file_agent_working_schedule_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1190,7 +1136,7 @@ func (x *AgentScheduleShift) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentScheduleShift.ProtoReflect.Descriptor instead.
 func (*AgentScheduleShift) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{17}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AgentScheduleShift) GetId() int64 {
@@ -1308,7 +1254,7 @@ type AgentSchedule struct {
 
 func (x *AgentSchedule) Reset() {
 	*x = AgentSchedule{}
-	mi := &file_agent_working_schedule_proto_msgTypes[18]
+	mi := &file_agent_working_schedule_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1320,7 +1266,7 @@ func (x *AgentSchedule) String() string {
 func (*AgentSchedule) ProtoMessage() {}
 
 func (x *AgentSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[18]
+	mi := &file_agent_working_schedule_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1333,7 +1279,7 @@ func (x *AgentSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSchedule.ProtoReflect.Descriptor instead.
 func (*AgentSchedule) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{18}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AgentSchedule) GetDate() int64 {
@@ -1381,7 +1327,7 @@ type AgentWorkingSchedule struct {
 
 func (x *AgentWorkingSchedule) Reset() {
 	*x = AgentWorkingSchedule{}
-	mi := &file_agent_working_schedule_proto_msgTypes[19]
+	mi := &file_agent_working_schedule_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1393,7 +1339,7 @@ func (x *AgentWorkingSchedule) String() string {
 func (*AgentWorkingSchedule) ProtoMessage() {}
 
 func (x *AgentWorkingSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_working_schedule_proto_msgTypes[19]
+	mi := &file_agent_working_schedule_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1406,7 +1352,7 @@ func (x *AgentWorkingSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentWorkingSchedule.ProtoReflect.Descriptor instead.
 func (*AgentWorkingSchedule) Descriptor() ([]byte, []int) {
-	return file_agent_working_schedule_proto_rawDescGZIP(), []int{19}
+	return file_agent_working_schedule_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AgentWorkingSchedule) GetAgent() *LookupEntity {
@@ -1427,7 +1373,7 @@ var File_agent_working_schedule_proto protoreflect.FileDescriptor
 
 const file_agent_working_schedule_proto_rawDesc = "" +
 	"\n" +
-	"\x1cagent_working_schedule.proto\x12\x03wfm\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1aproto/webitel/option.proto\x1a\flookup.proto\x1a\ffilter.proto\x1a\x13agent_absence.proto\x1a\x0fviolation.proto\"\xe7\x03\n" +
+	"\x1cagent_working_schedule.proto\x12\x03wfm\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1aproto/webitel/option.proto\x1a\flookup.proto\x1a\ffilter.proto\x1a\x13agent_absence.proto\x1a\x0fviolation.proto\x1a\x14shift_template.proto\"\xe7\x03\n" +
 	"(CreateAgentsWorkingScheduleShiftsRequest\x12.\n" +
 	"\x13working_schedule_id\x18\x01 \x01(\x03R\x11workingScheduleId\x12*\n" +
 	"\x04date\x18\x02 \x01(\v2\x0e.wfm.DateRangeB\x06\xbaH\x03\xc8\x01\x01R\x04date\x123\n" +
@@ -1437,15 +1383,9 @@ const file_agent_working_schedule_proto_rawDesc = "" +
 	"\x06skills\x18\b \x03(\v2\x1c.wfm.AgentScheduleShiftSkillR\x06skills\x1aN\n" +
 	"\tDaysEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\x03R\x03key\x12+\n" +
-	"\x05value\x18\x02 \x01(\v2\x15.wfm.ShiftTemplateDayR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06\"M\n" +
-	"\x10ShiftTemplateDay\x129\n" +
-	"\x06ranges\x18\x01 \x03(\v2\x17.wfm.ShiftTemplateRangeB\b\xbaH\x05\x92\x01\x02\b\x01R\x06ranges\"\xa8\x01\n" +
-	"\x12ShiftTemplateRange\x12 \n" +
-	"\x05start\x18\x01 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x10\xa0\v(\x00R\x05start\x12\x1c\n" +
-	"\x03end\x18\x02 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xa0\v(\x00R\x03end:R\xbaHO\x1aM\n" +
-	"\x04time\x12-a shift cannot start and end at the same time\x1a\x16this.start != this.end\"\x93\x01\n" +
+	"\x05value\x18\x02 \x01(\v2\x15.wfm.ShiftTemplateDayR\x05value:\x028\x01J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06\"L\n" +
+	"\x10ShiftTemplateDay\x128\n" +
+	"\x06ranges\x18\x01 \x03(\v2\x16.wfm.ShiftTemplateTimeB\b\xbaH\x05\x92\x01\x02\b\x01R\x06ranges\"\x93\x01\n" +
 	"\x12ShiftTemplatePause\x12 \n" +
 	"\x05start\x18\x01 \x01(\x05B\n" +
 	"\xbaH\a\x1a\x05\x10\xa0\v(\x00R\x05start\x12#\n" +
@@ -1572,77 +1512,77 @@ func file_agent_working_schedule_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_working_schedule_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_agent_working_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_agent_working_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_agent_working_schedule_proto_goTypes = []any{
 	(ShiftSource)(0), // 0: wfm.ShiftSource
 	(*CreateAgentsWorkingScheduleShiftsRequest)(nil),  // 1: wfm.CreateAgentsWorkingScheduleShiftsRequest
 	(*ShiftTemplateDay)(nil),                          // 2: wfm.ShiftTemplateDay
-	(*ShiftTemplateRange)(nil),                        // 3: wfm.ShiftTemplateRange
-	(*ShiftTemplatePause)(nil),                        // 4: wfm.ShiftTemplatePause
-	(*CreateAgentsWorkingScheduleShiftsResponse)(nil), // 5: wfm.CreateAgentsWorkingScheduleShiftsResponse
-	(*UpdateAgentWorkingScheduleShiftRequest)(nil),    // 6: wfm.UpdateAgentWorkingScheduleShiftRequest
-	(*UpdateAgentWorkingScheduleShiftResponse)(nil),   // 7: wfm.UpdateAgentWorkingScheduleShiftResponse
-	(*DeleteAgentWorkingScheduleShiftRequest)(nil),    // 8: wfm.DeleteAgentWorkingScheduleShiftRequest
-	(*DeleteAgentWorkingScheduleShiftResponse)(nil),   // 9: wfm.DeleteAgentWorkingScheduleShiftResponse
-	(*SearchAgentsWorkingScheduleRequest)(nil),        // 10: wfm.SearchAgentsWorkingScheduleRequest
-	(*SearchAgentsWorkingScheduleResponse)(nil),       // 11: wfm.SearchAgentsWorkingScheduleResponse
-	(*ScheduleCalendar)(nil),                          // 12: wfm.ScheduleCalendar
-	(*CalendarDay)(nil),                               // 13: wfm.CalendarDay
-	(*CalendarRange)(nil),                             // 14: wfm.CalendarRange
-	(*Holiday)(nil),                                   // 15: wfm.Holiday
-	(*AgentScheduleShiftPause)(nil),                   // 16: wfm.AgentScheduleShiftPause
-	(*AgentScheduleShiftSkill)(nil),                   // 17: wfm.AgentScheduleShiftSkill
-	(*AgentScheduleShift)(nil),                        // 18: wfm.AgentScheduleShift
-	(*AgentSchedule)(nil),                             // 19: wfm.AgentSchedule
-	(*AgentWorkingSchedule)(nil),                      // 20: wfm.AgentWorkingSchedule
-	nil,                                               // 21: wfm.CreateAgentsWorkingScheduleShiftsRequest.DaysEntry
-	nil,                                               // 22: wfm.ScheduleCalendar.WeekEntry
-	(*DateRange)(nil),                                 // 23: wfm.DateRange
-	(*LookupEntity)(nil),                              // 24: wfm.LookupEntity
+	(*ShiftTemplatePause)(nil),                        // 3: wfm.ShiftTemplatePause
+	(*CreateAgentsWorkingScheduleShiftsResponse)(nil), // 4: wfm.CreateAgentsWorkingScheduleShiftsResponse
+	(*UpdateAgentWorkingScheduleShiftRequest)(nil),    // 5: wfm.UpdateAgentWorkingScheduleShiftRequest
+	(*UpdateAgentWorkingScheduleShiftResponse)(nil),   // 6: wfm.UpdateAgentWorkingScheduleShiftResponse
+	(*DeleteAgentWorkingScheduleShiftRequest)(nil),    // 7: wfm.DeleteAgentWorkingScheduleShiftRequest
+	(*DeleteAgentWorkingScheduleShiftResponse)(nil),   // 8: wfm.DeleteAgentWorkingScheduleShiftResponse
+	(*SearchAgentsWorkingScheduleRequest)(nil),        // 9: wfm.SearchAgentsWorkingScheduleRequest
+	(*SearchAgentsWorkingScheduleResponse)(nil),       // 10: wfm.SearchAgentsWorkingScheduleResponse
+	(*ScheduleCalendar)(nil),                          // 11: wfm.ScheduleCalendar
+	(*CalendarDay)(nil),                               // 12: wfm.CalendarDay
+	(*CalendarRange)(nil),                             // 13: wfm.CalendarRange
+	(*Holiday)(nil),                                   // 14: wfm.Holiday
+	(*AgentScheduleShiftPause)(nil),                   // 15: wfm.AgentScheduleShiftPause
+	(*AgentScheduleShiftSkill)(nil),                   // 16: wfm.AgentScheduleShiftSkill
+	(*AgentScheduleShift)(nil),                        // 17: wfm.AgentScheduleShift
+	(*AgentSchedule)(nil),                             // 18: wfm.AgentSchedule
+	(*AgentWorkingSchedule)(nil),                      // 19: wfm.AgentWorkingSchedule
+	nil,                                               // 20: wfm.CreateAgentsWorkingScheduleShiftsRequest.DaysEntry
+	nil,                                               // 21: wfm.ScheduleCalendar.WeekEntry
+	(*DateRange)(nil),                                 // 22: wfm.DateRange
+	(*LookupEntity)(nil),                              // 23: wfm.LookupEntity
+	(*ShiftTemplateTime)(nil),                         // 24: wfm.ShiftTemplateTime
 	(*Violation)(nil),                                 // 25: wfm.Violation
 	(AbsenceType)(0),                                  // 26: wfm.AbsenceType
 }
 var file_agent_working_schedule_proto_depIdxs = []int32{
-	23, // 0: wfm.CreateAgentsWorkingScheduleShiftsRequest.date:type_name -> wfm.DateRange
-	24, // 1: wfm.CreateAgentsWorkingScheduleShiftsRequest.agents:type_name -> wfm.LookupEntity
-	21, // 2: wfm.CreateAgentsWorkingScheduleShiftsRequest.days:type_name -> wfm.CreateAgentsWorkingScheduleShiftsRequest.DaysEntry
-	4,  // 3: wfm.CreateAgentsWorkingScheduleShiftsRequest.pauses:type_name -> wfm.ShiftTemplatePause
-	17, // 4: wfm.CreateAgentsWorkingScheduleShiftsRequest.skills:type_name -> wfm.AgentScheduleShiftSkill
-	3,  // 5: wfm.ShiftTemplateDay.ranges:type_name -> wfm.ShiftTemplateRange
-	24, // 6: wfm.ShiftTemplatePause.cause:type_name -> wfm.LookupEntity
-	20, // 7: wfm.CreateAgentsWorkingScheduleShiftsResponse.items:type_name -> wfm.AgentWorkingSchedule
+	22, // 0: wfm.CreateAgentsWorkingScheduleShiftsRequest.date:type_name -> wfm.DateRange
+	23, // 1: wfm.CreateAgentsWorkingScheduleShiftsRequest.agents:type_name -> wfm.LookupEntity
+	20, // 2: wfm.CreateAgentsWorkingScheduleShiftsRequest.days:type_name -> wfm.CreateAgentsWorkingScheduleShiftsRequest.DaysEntry
+	3,  // 3: wfm.CreateAgentsWorkingScheduleShiftsRequest.pauses:type_name -> wfm.ShiftTemplatePause
+	16, // 4: wfm.CreateAgentsWorkingScheduleShiftsRequest.skills:type_name -> wfm.AgentScheduleShiftSkill
+	24, // 5: wfm.ShiftTemplateDay.ranges:type_name -> wfm.ShiftTemplateTime
+	23, // 6: wfm.ShiftTemplatePause.cause:type_name -> wfm.LookupEntity
+	19, // 7: wfm.CreateAgentsWorkingScheduleShiftsResponse.items:type_name -> wfm.AgentWorkingSchedule
 	25, // 8: wfm.CreateAgentsWorkingScheduleShiftsResponse.skipped:type_name -> wfm.Violation
-	18, // 9: wfm.UpdateAgentWorkingScheduleShiftRequest.shift:type_name -> wfm.AgentScheduleShift
-	18, // 10: wfm.UpdateAgentWorkingScheduleShiftResponse.shift:type_name -> wfm.AgentScheduleShift
-	23, // 11: wfm.SearchAgentsWorkingScheduleRequest.date:type_name -> wfm.DateRange
-	15, // 12: wfm.SearchAgentsWorkingScheduleResponse.holidays:type_name -> wfm.Holiday
-	20, // 13: wfm.SearchAgentsWorkingScheduleResponse.items:type_name -> wfm.AgentWorkingSchedule
-	12, // 14: wfm.SearchAgentsWorkingScheduleResponse.calendar:type_name -> wfm.ScheduleCalendar
-	22, // 15: wfm.ScheduleCalendar.week:type_name -> wfm.ScheduleCalendar.WeekEntry
-	14, // 16: wfm.CalendarDay.ranges:type_name -> wfm.CalendarRange
-	24, // 17: wfm.AgentScheduleShiftPause.created_by:type_name -> wfm.LookupEntity
-	24, // 18: wfm.AgentScheduleShiftPause.updated_by:type_name -> wfm.LookupEntity
-	24, // 19: wfm.AgentScheduleShiftPause.cause:type_name -> wfm.LookupEntity
-	24, // 20: wfm.AgentScheduleShiftSkill.skill:type_name -> wfm.LookupEntity
-	24, // 21: wfm.AgentScheduleShift.created_by:type_name -> wfm.LookupEntity
-	24, // 22: wfm.AgentScheduleShift.updated_by:type_name -> wfm.LookupEntity
-	16, // 23: wfm.AgentScheduleShift.pauses:type_name -> wfm.AgentScheduleShiftPause
-	17, // 24: wfm.AgentScheduleShift.skills:type_name -> wfm.AgentScheduleShiftSkill
+	17, // 9: wfm.UpdateAgentWorkingScheduleShiftRequest.shift:type_name -> wfm.AgentScheduleShift
+	17, // 10: wfm.UpdateAgentWorkingScheduleShiftResponse.shift:type_name -> wfm.AgentScheduleShift
+	22, // 11: wfm.SearchAgentsWorkingScheduleRequest.date:type_name -> wfm.DateRange
+	14, // 12: wfm.SearchAgentsWorkingScheduleResponse.holidays:type_name -> wfm.Holiday
+	19, // 13: wfm.SearchAgentsWorkingScheduleResponse.items:type_name -> wfm.AgentWorkingSchedule
+	11, // 14: wfm.SearchAgentsWorkingScheduleResponse.calendar:type_name -> wfm.ScheduleCalendar
+	21, // 15: wfm.ScheduleCalendar.week:type_name -> wfm.ScheduleCalendar.WeekEntry
+	13, // 16: wfm.CalendarDay.ranges:type_name -> wfm.CalendarRange
+	23, // 17: wfm.AgentScheduleShiftPause.created_by:type_name -> wfm.LookupEntity
+	23, // 18: wfm.AgentScheduleShiftPause.updated_by:type_name -> wfm.LookupEntity
+	23, // 19: wfm.AgentScheduleShiftPause.cause:type_name -> wfm.LookupEntity
+	23, // 20: wfm.AgentScheduleShiftSkill.skill:type_name -> wfm.LookupEntity
+	23, // 21: wfm.AgentScheduleShift.created_by:type_name -> wfm.LookupEntity
+	23, // 22: wfm.AgentScheduleShift.updated_by:type_name -> wfm.LookupEntity
+	15, // 23: wfm.AgentScheduleShift.pauses:type_name -> wfm.AgentScheduleShiftPause
+	16, // 24: wfm.AgentScheduleShift.skills:type_name -> wfm.AgentScheduleShiftSkill
 	0,  // 25: wfm.AgentScheduleShift.source:type_name -> wfm.ShiftSource
 	26, // 26: wfm.AgentSchedule.absence:type_name -> wfm.AbsenceType
-	18, // 27: wfm.AgentSchedule.shifts:type_name -> wfm.AgentScheduleShift
-	24, // 28: wfm.AgentWorkingSchedule.agent:type_name -> wfm.LookupEntity
-	19, // 29: wfm.AgentWorkingSchedule.schedule:type_name -> wfm.AgentSchedule
+	17, // 27: wfm.AgentSchedule.shifts:type_name -> wfm.AgentScheduleShift
+	23, // 28: wfm.AgentWorkingSchedule.agent:type_name -> wfm.LookupEntity
+	18, // 29: wfm.AgentWorkingSchedule.schedule:type_name -> wfm.AgentSchedule
 	2,  // 30: wfm.CreateAgentsWorkingScheduleShiftsRequest.DaysEntry.value:type_name -> wfm.ShiftTemplateDay
-	13, // 31: wfm.ScheduleCalendar.WeekEntry.value:type_name -> wfm.CalendarDay
+	12, // 31: wfm.ScheduleCalendar.WeekEntry.value:type_name -> wfm.CalendarDay
 	1,  // 32: wfm.AgentWorkingScheduleService.CreateAgentsWorkingScheduleShifts:input_type -> wfm.CreateAgentsWorkingScheduleShiftsRequest
-	10, // 33: wfm.AgentWorkingScheduleService.SearchAgentsWorkingSchedule:input_type -> wfm.SearchAgentsWorkingScheduleRequest
-	6,  // 34: wfm.AgentWorkingScheduleService.UpdateAgentWorkingScheduleShift:input_type -> wfm.UpdateAgentWorkingScheduleShiftRequest
-	8,  // 35: wfm.AgentWorkingScheduleService.DeleteAgentWorkingScheduleShift:input_type -> wfm.DeleteAgentWorkingScheduleShiftRequest
-	5,  // 36: wfm.AgentWorkingScheduleService.CreateAgentsWorkingScheduleShifts:output_type -> wfm.CreateAgentsWorkingScheduleShiftsResponse
-	11, // 37: wfm.AgentWorkingScheduleService.SearchAgentsWorkingSchedule:output_type -> wfm.SearchAgentsWorkingScheduleResponse
-	7,  // 38: wfm.AgentWorkingScheduleService.UpdateAgentWorkingScheduleShift:output_type -> wfm.UpdateAgentWorkingScheduleShiftResponse
-	9,  // 39: wfm.AgentWorkingScheduleService.DeleteAgentWorkingScheduleShift:output_type -> wfm.DeleteAgentWorkingScheduleShiftResponse
+	9,  // 33: wfm.AgentWorkingScheduleService.SearchAgentsWorkingSchedule:input_type -> wfm.SearchAgentsWorkingScheduleRequest
+	5,  // 34: wfm.AgentWorkingScheduleService.UpdateAgentWorkingScheduleShift:input_type -> wfm.UpdateAgentWorkingScheduleShiftRequest
+	7,  // 35: wfm.AgentWorkingScheduleService.DeleteAgentWorkingScheduleShift:input_type -> wfm.DeleteAgentWorkingScheduleShiftRequest
+	4,  // 36: wfm.AgentWorkingScheduleService.CreateAgentsWorkingScheduleShifts:output_type -> wfm.CreateAgentsWorkingScheduleShiftsResponse
+	10, // 37: wfm.AgentWorkingScheduleService.SearchAgentsWorkingSchedule:output_type -> wfm.SearchAgentsWorkingScheduleResponse
+	6,  // 38: wfm.AgentWorkingScheduleService.UpdateAgentWorkingScheduleShift:output_type -> wfm.UpdateAgentWorkingScheduleShiftResponse
+	8,  // 39: wfm.AgentWorkingScheduleService.DeleteAgentWorkingScheduleShift:output_type -> wfm.DeleteAgentWorkingScheduleShiftResponse
 	36, // [36:40] is the sub-list for method output_type
 	32, // [32:36] is the sub-list for method input_type
 	32, // [32:32] is the sub-list for extension type_name
@@ -1659,16 +1599,17 @@ func file_agent_working_schedule_proto_init() {
 	file_filter_proto_init()
 	file_agent_absence_proto_init()
 	file_violation_proto_init()
-	file_agent_working_schedule_proto_msgTypes[3].OneofWrappers = []any{}
-	file_agent_working_schedule_proto_msgTypes[9].OneofWrappers = []any{}
-	file_agent_working_schedule_proto_msgTypes[15].OneofWrappers = []any{}
+	file_shift_template_proto_init()
+	file_agent_working_schedule_proto_msgTypes[2].OneofWrappers = []any{}
+	file_agent_working_schedule_proto_msgTypes[8].OneofWrappers = []any{}
+	file_agent_working_schedule_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_working_schedule_proto_rawDesc), len(file_agent_working_schedule_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   22,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

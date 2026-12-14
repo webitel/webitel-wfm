@@ -13,7 +13,8 @@ func shiftAt(t *testing.T, agent int64, start, end string, pauses ...string) *Sh
 	t.Helper()
 
 	at := func(s string) time.Time {
-		ts, err := time.Parse("2006-01-02 15:04-07", s)
+		// Not time.Parse: an offset of the machine's zone would take that zone, with its clock changes.
+		ts, err := time.ParseInLocation("2006-01-02 15:04-07", s, time.UTC)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,6 +31,11 @@ func shiftAt(t *testing.T, agent int64, start, end string, pauses ...string) *Sh
 }
 
 func TestValidateShifts(t *testing.T) {
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	withSkills := func(shift *Shift, ids ...int64) *Shift {
 		for _, id := range ids {
 			shift.Skills = append(shift.Skills, &ShiftSkill{Skill: LookupItem{ID: id}})
@@ -58,8 +64,17 @@ func TestValidateShifts(t *testing.T) {
 			want: ErrShiftDuration,
 		},
 		{
-			name: "a shift over the night the clocks go back",
+			name: "25 hours at a fixed offset, over the night the clocks go back",
 			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:00+02")},
+			want: ErrShiftDuration,
+		},
+		{
+			name: "a whole day of 25 hours in the calendar's zone, the night the clocks go back",
+			in:   []*Shift{{AgentID: 1, Start: time.Date(2026, 10, 25, 0, 0, 0, 0, kyiv), End: time.Date(2026, 10, 26, 0, 0, 0, 0, kyiv)}},
+		},
+		{
+			name: "a minute past that day",
+			in:   []*Shift{{AgentID: 1, Start: time.Date(2026, 10, 25, 0, 0, 0, 0, kyiv), End: time.Date(2026, 10, 26, 0, 1, 0, 0, kyiv)}},
 			want: ErrShiftDuration,
 		},
 		{

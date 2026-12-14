@@ -41,7 +41,8 @@ type ShiftSkill struct {
 // Validate checks the shift on its own. Sorted by start, intervals overlap only if
 // two neighbors do.
 func (s *Shift) Validate() error {
-	if !s.Start.Before(s.End) || s.End.Sub(s.Start) > 24*time.Hour {
+	// A day on the clock of the start's zone: a template's shift is in the calendar's, where a day may last 25 hours.
+	if !s.Start.Before(s.End) || s.End.After(s.Start.AddDate(0, 0, 1)) {
 		return s.invalid(ErrShiftDuration)
 	}
 
