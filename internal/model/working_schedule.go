@@ -57,9 +57,9 @@ func (s WorkingScheduleState) Plannable() bool {
 	return s == WorkingScheduleStateDraft || s == WorkingScheduleStatePending
 }
 
-// Deletable: an active schedule is worked by; its state changes first.
+// Deletable: only a draft; an active or pending schedule changes its state first, an archived one is read only.
 func (s WorkingScheduleState) Deletable() bool {
-	return s == WorkingScheduleStateDraft || s == WorkingScheduleStatePending || s == WorkingScheduleStateArchived
+	return s == WorkingScheduleStateDraft
 }
 
 type WorkingSchedule struct {

@@ -88,9 +88,7 @@ func TestPlanAndCancelWorkingScheduleOnPostgres(t *testing.T) {
 			return err
 		},
 		"agents": func() error {
-			_, err := s.UpdateWorkingScheduleRemoveAgent(ctx, readOf(t, ctx, 3), 3)
-
-			return err
+			return s.UpdateWorkingScheduleRemoveAgents(ctx, readOf(t, ctx, 3), []int64{3})
 		},
 		"shifts": func() error {
 			_, err := shifts.CreateShifts(ctx, user, 3, []*model.Shift{shiftAt(t, 3, "2026-11-02 09:00+02", "2026-11-02 17:00+02")})

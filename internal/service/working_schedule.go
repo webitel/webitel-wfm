@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
@@ -28,12 +31,12 @@ type WorkingScheduleManager interface {
 	ReadWorkingScheduleForecast(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.ForecastCalculationResult, error)
 	ReadWorkingSchedulePlanned(ctx context.Context, read *options.Read, date *model.FilterBetween) ([]*model.PlannedSlot, []*model.PlannedDay, error)
 
-	SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, bool, error)
+	SearchWorkingSchedule(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, bool, error)
 	UpdateWorkingSchedule(ctx context.Context, user *model.SignedInUser, in *model.WorkingSchedule) (*model.WorkingSchedule, error)
 	DeleteWorkingSchedule(ctx context.Context, read *options.Read) (int64, error)
 
 	UpdateWorkingScheduleAddAgents(ctx context.Context, read *options.Read, agentIDs []int64) ([]*model.LookupItem, error)
-	UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error)
+	UpdateWorkingScheduleRemoveAgents(ctx context.Context, read *options.Read, agentIDs []int64) error
 	UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error)
 	UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error)
 
@@ -129,7 +132,19 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, read 
 		return nil, nil
 	}
 
-	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), team.GetForecastCalculation().GetId(), team.GetId(), date)
+	calendar, err := w.storage.ScheduleCalendar(ctx, read.User(), read.ID())
+	if err != nil {
+		return nil, err
+	}
+
+	zone, err := time.LoadLocation(calendar.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+
+	item := &model.ForecastCalculation{DomainRecord: model.DomainRecord{ID: team.GetForecastCalculation().GetId()}}
+
+	forecast, err := w.forecast.ExecuteForecastCalculation(ctx, read.User(), item, team.GetId(), dayBounds(date, zone), zone)
 	if err != nil {
 		return nil, err
 	}
@@ -168,8 +183,27 @@ func schedulePeriod(ws *model.WorkingSchedule, date *model.FilterBetween) error 
 	return nil
 }
 
-func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, search *options.Search) ([]*model.WorkingSchedule, bool, error) {
-	out, err := w.storage.SearchWorkingSchedule(ctx, search)
+// dayBounds are the days of date in zone: from the first midnight to the one after the last day.
+func dayBounds(date *model.FilterBetween, zone *time.Location) *model.FilterBetween {
+	return &model.FilterBetween{
+		From: pgtype.Timestamp{Time: dayStart(date.From.Time, zone), Valid: true},
+		To:   pgtype.Timestamp{Time: dayStart(date.To.Time.AddDate(0, 0, 1), zone), Valid: true},
+	}
+}
+
+// dayStart is the first moment of day's date in zone. Where the clock skips midnight, time.Date may give the hour
+// before it, on the eve; that hour's offset ends where the day starts.
+func dayStart(day time.Time, zone *time.Location) time.Time {
+	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
+	if at.Day() != day.Day() {
+		_, at = at.ZoneBounds()
+	}
+
+	return at
+}
+
+func (w *WorkingSchedule) SearchWorkingSchedule(ctx context.Context, search *options.Search, teamIDs []int64, states []model.WorkingScheduleState) ([]*model.WorkingSchedule, bool, error) {
+	out, err := w.storage.SearchWorkingSchedule(ctx, search, teamIDs, states)
 	if err != nil {
 		return nil, false, err
 	}
@@ -231,14 +265,8 @@ func (w *WorkingSchedule) UpdateWorkingScheduleAddAgents(ctx context.Context, re
 	// A repeated id would fail the match with engine's answer below.
 	agentIDs = slices.Compact(slices.Sorted(slices.Values(agentIDs)))
 
-	agents, err := w.engine.AgentService().Agents(ctx, &model.AgentSearch{IDs: agentIDs})
-	if err != nil {
+	if err := w.allowedAgents(ctx, agentIDs); err != nil {
 		return nil, err
-	}
-
-	// Checks if signed user has read access to a desired set of agents.
-	if ok := compare.ElementsMatch(agents, agentIDs); !ok {
-		return nil, errors.Wrap(ErrAgentNotAllowed, errors.WithID("service.working_schedule.check_agents"))
 	}
 
 	deactivated, err := w.storage.DeactivatedAgents(ctx, read.User().DomainID, agentIDs)
@@ -258,17 +286,26 @@ func (w *WorkingSchedule) UpdateWorkingScheduleAddAgents(ctx context.Context, re
 	return out, nil
 }
 
-func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgent(ctx context.Context, read *options.Read, agentID int64) (int64, error) {
-	if _, err := w.engine.AgentService().Agent(ctx, agentID); err != nil {
-		return 0, err
+func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgents(ctx context.Context, read *options.Read, agentIDs []int64) error {
+	if err := w.allowedAgents(ctx, agentIDs); err != nil {
+		return err
 	}
 
-	out, err := w.storage.UpdateWorkingScheduleRemoveAgent(ctx, read, agentID)
+	return w.storage.UpdateWorkingScheduleRemoveAgents(ctx, read, agentIDs)
+}
+
+// allowedAgents refuses unless the user has read access to every agent; the ids are unique.
+func (w *WorkingSchedule) allowedAgents(ctx context.Context, agentIDs []int64) error {
+	agents, err := w.engine.AgentService().Agents(ctx, &model.AgentSearch{IDs: agentIDs})
 	if err != nil {
-		return 0, err
+		return err
 	}
 
-	return out, nil
+	if !compare.ElementsMatch(agents, agentIDs) {
+		return errors.Wrap(ErrAgentNotAllowed, errors.WithID("service.working_schedule.check_agents"))
+	}
+
+	return nil
 }
 
 func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error) {

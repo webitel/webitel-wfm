@@ -700,8 +700,11 @@ type SearchWorkingScheduleRequest struct {
 	Page  *int32                 `protobuf:"varint,2,opt,name=page,proto3,oneof" json:"page,omitempty"`
 	Size  *int32                 `protobuf:"varint,3,opt,name=size,proto3,oneof" json:"size,omitempty"`
 	// States sort as active, pending, draft, archived.
-	Sort          *string  `protobuf:"bytes,4,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
-	Fields        []string `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
+	Sort   *string  `protobuf:"bytes,4,opt,name=sort,proto3,oneof" json:"sort,omitempty"`
+	Fields []string `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
+	// Filters combine with each other and with q.
+	TeamId        []int64                `protobuf:"varint,6,rep,packed,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
+	State         []WorkingScheduleState `protobuf:"varint,7,rep,packed,name=state,proto3,enum=wfm.WorkingScheduleState" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -767,6 +770,20 @@ func (x *SearchWorkingScheduleRequest) GetSort() string {
 func (x *SearchWorkingScheduleRequest) GetFields() []string {
 	if x != nil {
 		return x.Fields
+	}
+	return nil
+}
+
+func (x *SearchWorkingScheduleRequest) GetTeamId() []int64 {
+	if x != nil {
+		return x.TeamId
+	}
+	return nil
+}
+
+func (x *SearchWorkingScheduleRequest) GetState() []WorkingScheduleState {
+	if x != nil {
+		return x.State
 	}
 	return nil
 }
@@ -1007,28 +1024,28 @@ func (x *UpdateWorkingScheduleAddAgentsResponse) GetAgents() []*LookupEntity {
 	return nil
 }
 
-type UpdateWorkingScheduleRemoveAgentRequest struct {
+type UpdateWorkingScheduleRemoveAgentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	AgentId       int64                  `protobuf:"varint,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	AgentId       []int64                `protobuf:"varint,2,rep,packed,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentRequest) Reset() {
-	*x = UpdateWorkingScheduleRemoveAgentRequest{}
+func (x *UpdateWorkingScheduleRemoveAgentsRequest) Reset() {
+	*x = UpdateWorkingScheduleRemoveAgentsRequest{}
 	mi := &file_working_schedule_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentRequest) String() string {
+func (x *UpdateWorkingScheduleRemoveAgentsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateWorkingScheduleRemoveAgentRequest) ProtoMessage() {}
+func (*UpdateWorkingScheduleRemoveAgentsRequest) ProtoMessage() {}
 
-func (x *UpdateWorkingScheduleRemoveAgentRequest) ProtoReflect() protoreflect.Message {
+func (x *UpdateWorkingScheduleRemoveAgentsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_working_schedule_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1040,46 +1057,45 @@ func (x *UpdateWorkingScheduleRemoveAgentRequest) ProtoReflect() protoreflect.Me
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateWorkingScheduleRemoveAgentRequest.ProtoReflect.Descriptor instead.
-func (*UpdateWorkingScheduleRemoveAgentRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateWorkingScheduleRemoveAgentsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateWorkingScheduleRemoveAgentsRequest) Descriptor() ([]byte, []int) {
 	return file_working_schedule_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentRequest) GetId() int64 {
+func (x *UpdateWorkingScheduleRemoveAgentsRequest) GetId() int64 {
 	if x != nil {
 		return x.Id
 	}
 	return 0
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentRequest) GetAgentId() int64 {
+func (x *UpdateWorkingScheduleRemoveAgentsRequest) GetAgentId() []int64 {
 	if x != nil {
 		return x.AgentId
 	}
-	return 0
+	return nil
 }
 
-type UpdateWorkingScheduleRemoveAgentResponse struct {
+type UpdateWorkingScheduleRemoveAgentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentResponse) Reset() {
-	*x = UpdateWorkingScheduleRemoveAgentResponse{}
+func (x *UpdateWorkingScheduleRemoveAgentsResponse) Reset() {
+	*x = UpdateWorkingScheduleRemoveAgentsResponse{}
 	mi := &file_working_schedule_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateWorkingScheduleRemoveAgentResponse) String() string {
+func (x *UpdateWorkingScheduleRemoveAgentsResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateWorkingScheduleRemoveAgentResponse) ProtoMessage() {}
+func (*UpdateWorkingScheduleRemoveAgentsResponse) ProtoMessage() {}
 
-func (x *UpdateWorkingScheduleRemoveAgentResponse) ProtoReflect() protoreflect.Message {
+func (x *UpdateWorkingScheduleRemoveAgentsResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_working_schedule_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1091,16 +1107,9 @@ func (x *UpdateWorkingScheduleRemoveAgentResponse) ProtoReflect() protoreflect.M
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateWorkingScheduleRemoveAgentResponse.ProtoReflect.Descriptor instead.
-func (*UpdateWorkingScheduleRemoveAgentResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateWorkingScheduleRemoveAgentsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateWorkingScheduleRemoveAgentsResponse) Descriptor() ([]byte, []int) {
 	return file_working_schedule_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *UpdateWorkingScheduleRemoveAgentResponse) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
 }
 
 type UpdateWorkingScheduleStateRequest struct {
@@ -1946,7 +1955,7 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\n" +
 	"PlannedDay\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\x03R\x04date\x12\x16\n" +
-	"\x06agents\x18\x02 \x01(\x05R\x06agents\"\xcc\x03\n" +
+	"\x06agents\x18\x02 \x01(\x05R\x06agents\"\xa7\x04\n" +
 	"\x1cSearchWorkingScheduleRequest\x12\x1d\n" +
 	"\x01q\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\xfa\x01H\x00R\x01q\x88\x01\x01\x12 \n" +
@@ -1957,7 +1966,9 @@ const file_working_schedule_proto_rawDesc = "" +
 	"created_atR\n" +
 	"created_byR\n" +
 	"updated_atR\n" +
-	"updated_byR\x04etagR\x06fieldsB\x04\n" +
+	"updated_byR\x04etagR\x06fields\x12\x17\n" +
+	"\ateam_id\x18\x06 \x03(\x03R\x06teamId\x12@\n" +
+	"\x05state\x18\a \x03(\x0e2\x19.wfm.WorkingScheduleStateB\x0f\xbaH\f\x92\x01\t\"\a\x82\x01\x04\x10\x01 \x00R\x05stateB\x04\n" +
 	"\x02_qB\a\n" +
 	"\x05_pageB\a\n" +
 	"\x05_sizeB\a\n" +
@@ -1973,14 +1984,12 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12)\n" +
 	"\x06agents\x18\x02 \x03(\v2\x11.wfm.LookupEntityR\x06agents\"S\n" +
 	"&UpdateWorkingScheduleAddAgentsResponse\x12)\n" +
-	"\x06agents\x18\x01 \x03(\v2\x11.wfm.LookupEntityR\x06agents\"l\n" +
-	"'UpdateWorkingScheduleRemoveAgentRequest\x12\x1a\n" +
+	"\x06agents\x18\x01 \x03(\v2\x11.wfm.LookupEntityR\x06agents\"v\n" +
+	"(UpdateWorkingScheduleRemoveAgentsRequest\x12\x1a\n" +
 	"\x02id\x18\x01 \x01(\x03B\n" +
-	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\x12%\n" +
-	"\bagent_id\x18\x02 \x01(\x03B\n" +
-	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\aagentId\":\n" +
-	"(UpdateWorkingScheduleRemoveAgentResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\xd1\x01\n" +
+	"\xbaH\a\xc8\x01\x01\"\x02 \x00R\x02id\x12.\n" +
+	"\bagent_id\x18\x02 \x03(\x03B\x13\xbaH\x10\x92\x01\r\b\x01\x10\xc8\x01\x18\x01\"\x04\"\x02 \x00R\aagentId\"+\n" +
+	")UpdateWorkingScheduleRemoveAgentsResponse\"\xd1\x01\n" +
 	"!UpdateWorkingScheduleStateRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id\x12;\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x19.wfm.WorkingScheduleStateB\n" +
@@ -2066,7 +2075,7 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\x1cWORKING_SCHEDULE_STATE_DRAFT\x10\x01\x12\"\n" +
 	"\x1eWORKING_SCHEDULE_STATE_PENDING\x10\x02\x12!\n" +
 	"\x1dWORKING_SCHEDULE_STATE_ACTIVE\x10\x03\x12#\n" +
-	"\x1fWORKING_SCHEDULE_STATE_ARCHIVED\x10\x042\xab\x11\n" +
+	"\x1fWORKING_SCHEDULE_STATE_ARCHIVED\x10\x042\xa3\x11\n" +
 	"\x16WorkingScheduleService\x12\x8d\x01\n" +
 	"\x15CreateWorkingSchedule\x12!.wfm.CreateWorkingScheduleRequest\x1a\".wfm.CreateWorkingScheduleResponse\"-\x90\xb5\x18\x00\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/wfm/lookups/working_schedules\x12\x89\x01\n" +
 	"\x13ReadWorkingSchedule\x12\x1f.wfm.ReadWorkingScheduleRequest\x1a .wfm.ReadWorkingScheduleResponse\"/\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02%\x12#/wfm/lookups/working_schedules/{id}\x12\xaa\x01\n" +
@@ -2074,8 +2083,8 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\x1aReadWorkingSchedulePlanned\x12&.wfm.ReadWorkingSchedulePlannedRequest\x1a'.wfm.ReadWorkingSchedulePlannedResponse\"7\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02-\x12+/wfm/lookups/working_schedules/{id}/planned\x12\x8a\x01\n" +
 	"\x15SearchWorkingSchedule\x12!.wfm.SearchWorkingScheduleRequest\x1a\".wfm.SearchWorkingScheduleResponse\"*\x90\xb5\x18\x01\x82\xd3\xe4\x93\x02 \x12\x1e/wfm/lookups/working_schedules\x12\x97\x01\n" +
 	"\x15UpdateWorkingSchedule\x12!.wfm.UpdateWorkingScheduleRequest\x1a\".wfm.UpdateWorkingScheduleResponse\"7\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02-:\x01*\x1a(/wfm/lookups/working_schedules/{item.id}\x12\xb4\x01\n" +
-	"\x1eUpdateWorkingScheduleAddAgents\x12*.wfm.UpdateWorkingScheduleAddAgentsRequest\x1a+.wfm.UpdateWorkingScheduleAddAgentsResponse\"9\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02/:\x01*\"*/wfm/lookups/working_schedules/{id}/agents\x12\xc2\x01\n" +
-	" UpdateWorkingScheduleRemoveAgent\x12,.wfm.UpdateWorkingScheduleRemoveAgentRequest\x1a-.wfm.UpdateWorkingScheduleRemoveAgentResponse\"A\x90\xb5\x18\x02\x82\xd3\xe4\x93\x027*5/wfm/lookups/working_schedules/{id}/agents/{agent_id}\x12\xa7\x01\n" +
+	"\x1eUpdateWorkingScheduleAddAgents\x12*.wfm.UpdateWorkingScheduleAddAgentsRequest\x1a+.wfm.UpdateWorkingScheduleAddAgentsResponse\"9\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02/:\x01*\"*/wfm/lookups/working_schedules/{id}/agents\x12\xba\x01\n" +
+	"!UpdateWorkingScheduleRemoveAgents\x12-.wfm.UpdateWorkingScheduleRemoveAgentsRequest\x1a..wfm.UpdateWorkingScheduleRemoveAgentsResponse\"6\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02,**/wfm/lookups/working_schedules/{id}/agents\x12\xa7\x01\n" +
 	"\x1aUpdateWorkingScheduleState\x12&.wfm.UpdateWorkingScheduleStateRequest\x1a'.wfm.UpdateWorkingScheduleStateResponse\"8\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02.:\x01*2)/wfm/lookups/working_schedules/{id}/state\x12\xe5\x01\n" +
 	")UpdateWorkingScheduleBlockOutsideActivity\x125.wfm.UpdateWorkingScheduleBlockOutsideActivityRequest\x1a6.wfm.UpdateWorkingScheduleBlockOutsideActivityResponse\"I\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02?:\x01*2:/wfm/lookups/working_schedules/{id}/block_outside_activity\x12\x91\x01\n" +
 	"\x13PlanWorkingSchedule\x12\x1f.wfm.PlanWorkingScheduleRequest\x1a .wfm.PlanWorkingScheduleResponse\"7\x90\xb5\x18\x02\x82\xd3\xe4\x93\x02-:\x01*\"(/wfm/lookups/working_schedules/{id}/plan\x12\xac\x01\n" +
@@ -2116,8 +2125,8 @@ var file_working_schedule_proto_goTypes = []any{
 	(*UpdateWorkingScheduleResponse)(nil),                     // 16: wfm.UpdateWorkingScheduleResponse
 	(*UpdateWorkingScheduleAddAgentsRequest)(nil),             // 17: wfm.UpdateWorkingScheduleAddAgentsRequest
 	(*UpdateWorkingScheduleAddAgentsResponse)(nil),            // 18: wfm.UpdateWorkingScheduleAddAgentsResponse
-	(*UpdateWorkingScheduleRemoveAgentRequest)(nil),           // 19: wfm.UpdateWorkingScheduleRemoveAgentRequest
-	(*UpdateWorkingScheduleRemoveAgentResponse)(nil),          // 20: wfm.UpdateWorkingScheduleRemoveAgentResponse
+	(*UpdateWorkingScheduleRemoveAgentsRequest)(nil),          // 19: wfm.UpdateWorkingScheduleRemoveAgentsRequest
+	(*UpdateWorkingScheduleRemoveAgentsResponse)(nil),         // 20: wfm.UpdateWorkingScheduleRemoveAgentsResponse
 	(*UpdateWorkingScheduleStateRequest)(nil),                 // 21: wfm.UpdateWorkingScheduleStateRequest
 	(*UpdateWorkingScheduleStateResponse)(nil),                // 22: wfm.UpdateWorkingScheduleStateResponse
 	(*UpdateWorkingScheduleBlockOutsideActivityRequest)(nil),  // 23: wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
@@ -2142,57 +2151,58 @@ var file_working_schedule_proto_depIdxs = []int32{
 	33, // 5: wfm.ReadWorkingSchedulePlannedRequest.date:type_name -> wfm.DateRange
 	11, // 6: wfm.ReadWorkingSchedulePlannedResponse.slots:type_name -> wfm.PlannedSlot
 	12, // 7: wfm.ReadWorkingSchedulePlannedResponse.days:type_name -> wfm.PlannedDay
-	32, // 8: wfm.SearchWorkingScheduleResponse.items:type_name -> wfm.WorkingSchedule
-	32, // 9: wfm.UpdateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
-	32, // 10: wfm.UpdateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
-	34, // 11: wfm.UpdateWorkingScheduleAddAgentsRequest.agents:type_name -> wfm.LookupEntity
-	34, // 12: wfm.UpdateWorkingScheduleAddAgentsResponse.agents:type_name -> wfm.LookupEntity
-	1,  // 13: wfm.UpdateWorkingScheduleStateRequest.state:type_name -> wfm.WorkingScheduleState
-	32, // 14: wfm.UpdateWorkingScheduleStateResponse.item:type_name -> wfm.WorkingSchedule
-	32, // 15: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse.item:type_name -> wfm.WorkingSchedule
-	31, // 16: wfm.PlanWorkingScheduleResponse.job:type_name -> wfm.PlanningJob
-	31, // 17: wfm.CancelWorkingSchedulePlanningResponse.job:type_name -> wfm.PlanningJob
-	0,  // 18: wfm.PlanningJob.state:type_name -> wfm.PlanningJobState
-	34, // 19: wfm.PlanningJob.created_by:type_name -> wfm.LookupEntity
-	34, // 20: wfm.WorkingSchedule.created_by:type_name -> wfm.LookupEntity
-	34, // 21: wfm.WorkingSchedule.updated_by:type_name -> wfm.LookupEntity
-	1,  // 22: wfm.WorkingSchedule.state:type_name -> wfm.WorkingScheduleState
-	34, // 23: wfm.WorkingSchedule.team:type_name -> wfm.LookupEntity
-	34, // 24: wfm.WorkingSchedule.calendar:type_name -> wfm.LookupEntity
-	34, // 25: wfm.WorkingSchedule.extra_skills:type_name -> wfm.LookupEntity
-	34, // 26: wfm.WorkingSchedule.agents:type_name -> wfm.LookupEntity
-	31, // 27: wfm.WorkingSchedule.last_planning:type_name -> wfm.PlanningJob
-	2,  // 28: wfm.WorkingScheduleService.CreateWorkingSchedule:input_type -> wfm.CreateWorkingScheduleRequest
-	4,  // 29: wfm.WorkingScheduleService.ReadWorkingSchedule:input_type -> wfm.ReadWorkingScheduleRequest
-	6,  // 30: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:input_type -> wfm.ReadWorkingScheduleForecastRequest
-	9,  // 31: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:input_type -> wfm.ReadWorkingSchedulePlannedRequest
-	13, // 32: wfm.WorkingScheduleService.SearchWorkingSchedule:input_type -> wfm.SearchWorkingScheduleRequest
-	15, // 33: wfm.WorkingScheduleService.UpdateWorkingSchedule:input_type -> wfm.UpdateWorkingScheduleRequest
-	17, // 34: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:input_type -> wfm.UpdateWorkingScheduleAddAgentsRequest
-	19, // 35: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgent:input_type -> wfm.UpdateWorkingScheduleRemoveAgentRequest
-	21, // 36: wfm.WorkingScheduleService.UpdateWorkingScheduleState:input_type -> wfm.UpdateWorkingScheduleStateRequest
-	23, // 37: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:input_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
-	27, // 38: wfm.WorkingScheduleService.PlanWorkingSchedule:input_type -> wfm.PlanWorkingScheduleRequest
-	29, // 39: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:input_type -> wfm.CancelWorkingSchedulePlanningRequest
-	25, // 40: wfm.WorkingScheduleService.DeleteWorkingSchedule:input_type -> wfm.DeleteWorkingScheduleRequest
-	3,  // 41: wfm.WorkingScheduleService.CreateWorkingSchedule:output_type -> wfm.CreateWorkingScheduleResponse
-	5,  // 42: wfm.WorkingScheduleService.ReadWorkingSchedule:output_type -> wfm.ReadWorkingScheduleResponse
-	7,  // 43: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:output_type -> wfm.ReadWorkingScheduleForecastResponse
-	10, // 44: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:output_type -> wfm.ReadWorkingSchedulePlannedResponse
-	14, // 45: wfm.WorkingScheduleService.SearchWorkingSchedule:output_type -> wfm.SearchWorkingScheduleResponse
-	16, // 46: wfm.WorkingScheduleService.UpdateWorkingSchedule:output_type -> wfm.UpdateWorkingScheduleResponse
-	18, // 47: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:output_type -> wfm.UpdateWorkingScheduleAddAgentsResponse
-	20, // 48: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgent:output_type -> wfm.UpdateWorkingScheduleRemoveAgentResponse
-	22, // 49: wfm.WorkingScheduleService.UpdateWorkingScheduleState:output_type -> wfm.UpdateWorkingScheduleStateResponse
-	24, // 50: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:output_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
-	28, // 51: wfm.WorkingScheduleService.PlanWorkingSchedule:output_type -> wfm.PlanWorkingScheduleResponse
-	30, // 52: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:output_type -> wfm.CancelWorkingSchedulePlanningResponse
-	26, // 53: wfm.WorkingScheduleService.DeleteWorkingSchedule:output_type -> wfm.DeleteWorkingScheduleResponse
-	41, // [41:54] is the sub-list for method output_type
-	28, // [28:41] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	1,  // 8: wfm.SearchWorkingScheduleRequest.state:type_name -> wfm.WorkingScheduleState
+	32, // 9: wfm.SearchWorkingScheduleResponse.items:type_name -> wfm.WorkingSchedule
+	32, // 10: wfm.UpdateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
+	32, // 11: wfm.UpdateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
+	34, // 12: wfm.UpdateWorkingScheduleAddAgentsRequest.agents:type_name -> wfm.LookupEntity
+	34, // 13: wfm.UpdateWorkingScheduleAddAgentsResponse.agents:type_name -> wfm.LookupEntity
+	1,  // 14: wfm.UpdateWorkingScheduleStateRequest.state:type_name -> wfm.WorkingScheduleState
+	32, // 15: wfm.UpdateWorkingScheduleStateResponse.item:type_name -> wfm.WorkingSchedule
+	32, // 16: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse.item:type_name -> wfm.WorkingSchedule
+	31, // 17: wfm.PlanWorkingScheduleResponse.job:type_name -> wfm.PlanningJob
+	31, // 18: wfm.CancelWorkingSchedulePlanningResponse.job:type_name -> wfm.PlanningJob
+	0,  // 19: wfm.PlanningJob.state:type_name -> wfm.PlanningJobState
+	34, // 20: wfm.PlanningJob.created_by:type_name -> wfm.LookupEntity
+	34, // 21: wfm.WorkingSchedule.created_by:type_name -> wfm.LookupEntity
+	34, // 22: wfm.WorkingSchedule.updated_by:type_name -> wfm.LookupEntity
+	1,  // 23: wfm.WorkingSchedule.state:type_name -> wfm.WorkingScheduleState
+	34, // 24: wfm.WorkingSchedule.team:type_name -> wfm.LookupEntity
+	34, // 25: wfm.WorkingSchedule.calendar:type_name -> wfm.LookupEntity
+	34, // 26: wfm.WorkingSchedule.extra_skills:type_name -> wfm.LookupEntity
+	34, // 27: wfm.WorkingSchedule.agents:type_name -> wfm.LookupEntity
+	31, // 28: wfm.WorkingSchedule.last_planning:type_name -> wfm.PlanningJob
+	2,  // 29: wfm.WorkingScheduleService.CreateWorkingSchedule:input_type -> wfm.CreateWorkingScheduleRequest
+	4,  // 30: wfm.WorkingScheduleService.ReadWorkingSchedule:input_type -> wfm.ReadWorkingScheduleRequest
+	6,  // 31: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:input_type -> wfm.ReadWorkingScheduleForecastRequest
+	9,  // 32: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:input_type -> wfm.ReadWorkingSchedulePlannedRequest
+	13, // 33: wfm.WorkingScheduleService.SearchWorkingSchedule:input_type -> wfm.SearchWorkingScheduleRequest
+	15, // 34: wfm.WorkingScheduleService.UpdateWorkingSchedule:input_type -> wfm.UpdateWorkingScheduleRequest
+	17, // 35: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:input_type -> wfm.UpdateWorkingScheduleAddAgentsRequest
+	19, // 36: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:input_type -> wfm.UpdateWorkingScheduleRemoveAgentsRequest
+	21, // 37: wfm.WorkingScheduleService.UpdateWorkingScheduleState:input_type -> wfm.UpdateWorkingScheduleStateRequest
+	23, // 38: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:input_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
+	27, // 39: wfm.WorkingScheduleService.PlanWorkingSchedule:input_type -> wfm.PlanWorkingScheduleRequest
+	29, // 40: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:input_type -> wfm.CancelWorkingSchedulePlanningRequest
+	25, // 41: wfm.WorkingScheduleService.DeleteWorkingSchedule:input_type -> wfm.DeleteWorkingScheduleRequest
+	3,  // 42: wfm.WorkingScheduleService.CreateWorkingSchedule:output_type -> wfm.CreateWorkingScheduleResponse
+	5,  // 43: wfm.WorkingScheduleService.ReadWorkingSchedule:output_type -> wfm.ReadWorkingScheduleResponse
+	7,  // 44: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:output_type -> wfm.ReadWorkingScheduleForecastResponse
+	10, // 45: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:output_type -> wfm.ReadWorkingSchedulePlannedResponse
+	14, // 46: wfm.WorkingScheduleService.SearchWorkingSchedule:output_type -> wfm.SearchWorkingScheduleResponse
+	16, // 47: wfm.WorkingScheduleService.UpdateWorkingSchedule:output_type -> wfm.UpdateWorkingScheduleResponse
+	18, // 48: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:output_type -> wfm.UpdateWorkingScheduleAddAgentsResponse
+	20, // 49: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:output_type -> wfm.UpdateWorkingScheduleRemoveAgentsResponse
+	22, // 50: wfm.WorkingScheduleService.UpdateWorkingScheduleState:output_type -> wfm.UpdateWorkingScheduleStateResponse
+	24, // 51: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:output_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
+	28, // 52: wfm.WorkingScheduleService.PlanWorkingSchedule:output_type -> wfm.PlanWorkingScheduleResponse
+	30, // 53: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:output_type -> wfm.CancelWorkingSchedulePlanningResponse
+	26, // 54: wfm.WorkingScheduleService.DeleteWorkingSchedule:output_type -> wfm.DeleteWorkingScheduleResponse
+	42, // [42:55] is the sub-list for method output_type
+	29, // [29:42] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_working_schedule_proto_init() }
