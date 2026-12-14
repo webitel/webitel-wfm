@@ -11,7 +11,6 @@ import (
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/model/options"
 	"github.com/webitel/webitel-wfm/internal/service"
-	"github.com/webitel/webitel-wfm/pkg/timeutils"
 )
 
 // ErrWorkingScheduleEtag: a missing, malformed or foreign etag carries no usable
@@ -74,16 +73,7 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, req *
 		return nil, err
 	}
 
-	out := make([]*pb.ForecastHour, 0, len(items))
-	for _, i := range items {
-		out = append(out, &pb.ForecastHour{
-			Date:    timeutils.Date(i.Timestamp.Time).UnixMilli(),
-			StartAt: i.Timestamp.Time.UnixMilli(),
-			Agents:  *i.Agents,
-		})
-	}
-
-	return &pb.ReadWorkingScheduleForecastResponse{Items: out}, nil
+	return &pb.ReadWorkingScheduleForecastResponse{Items: marshalForecastHoursProto(items)}, nil
 }
 
 func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, req *pb.ReadWorkingSchedulePlannedRequest) (*pb.ReadWorkingSchedulePlannedResponse, error) {

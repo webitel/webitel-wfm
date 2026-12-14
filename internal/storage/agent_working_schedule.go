@@ -119,6 +119,10 @@ type calendarAccept struct {
 }
 
 func (a *AgentWorkingSchedule) ScheduleCalendar(ctx context.Context, user *model.SignedInUser, scheduleID int64) (*model.ScheduleCalendar, error) {
+	return scheduleCalendar(ctx, a.db, user, scheduleID)
+}
+
+func scheduleCalendar(ctx context.Context, db dbsql.Store, user *model.SignedInUser, scheduleID int64) (*model.ScheduleCalendar, error) {
 	q := builder.Select("tz.sys_name AS time_zone", "to_jsonb(c.accepts) AS accepts").
 		From(builder.WorkingScheduleTable.Name()+" ws").
 		Join("flow.calendar c", "c.id = ws.calendar_id").
@@ -130,7 +134,7 @@ func (a *AgentWorkingSchedule) ScheduleCalendar(ctx context.Context, user *model
 		Accepts  []calendarAccept `db:"accepts"`
 	}
 
-	if err := a.db.Primary().Get(ctx, &row, sql, args...); err != nil {
+	if err := db.Primary().Get(ctx, &row, sql, args...); err != nil {
 		return nil, err
 	}
 

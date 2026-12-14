@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
 	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
 	"github.com/webitel/webitel-wfm/internal/model"
@@ -85,17 +87,17 @@ func (f *ForecastCalculation) DeleteForecastCalculation(ctx context.Context, req
 
 func (f *ForecastCalculation) ExecuteForecastCalculation(ctx context.Context, req *pb.ExecuteForecastCalculationRequest) (*pb.ExecuteForecastCalculationResponse, error) {
 	s := grpccontext.FromContext(ctx)
-	forecast := &model.FilterBetween{
-		From: model.TimestampFromMillis(req.GetForecastData().GetFrom()),
-		To:   model.TimestampFromMillis(req.GetForecastData().GetTo()),
+	date := &model.FilterBetween{
+		From: model.TimestampFromMillis(req.GetDate().GetFrom()),
+		To:   model.TimestampFromMillis(req.GetDate().GetTo()),
 	}
 
-	out, err := f.service.ExecuteForecastCalculation(ctx, s.SignedInUser, req.GetId(), req.GetTeamId(), forecast)
+	out, total, err := f.service.PreviewForecastCalculation(ctx, s.SignedInUser, unmarshalForecastCalculationProto(req.GetItem()), req.GetTeamId(), date, req.GetTimeZone(), int(req.GetSize()))
 	if err != nil {
 		return nil, err
 	}
 
-	return &pb.ExecuteForecastCalculationResponse{Items: marshalForecastCalculationResultsProto(out)}, nil
+	return &pb.ExecuteForecastCalculationResponse{Items: marshalForecastHoursProto(out), Total: int64(total)}, nil
 }
 
 func unmarshalForecastCalculationProto(in *pb.ForecastCalculation) *model.ForecastCalculation {
@@ -117,10 +119,15 @@ func marshalForecastCalculationBulkProto(in []*model.ForecastCalculation) []*pb.
 	return out
 }
 
-func marshalForecastCalculationResultsProto(in []*model.ForecastCalculationResult) []*pb.ExecuteForecastCalculationResponse_Forecast {
-	out := make([]*pb.ExecuteForecastCalculationResponse_Forecast, 0, len(in))
+// marshalForecastHoursProto takes hours already in their zone, so the date is the day there.
+func marshalForecastHoursProto(in []*model.ForecastCalculationResult) []*pb.ForecastHour {
+	out := make([]*pb.ForecastHour, 0, len(in))
 	for _, i := range in {
-		out = append(out, i.MarshalProto())
+		out = append(out, &pb.ForecastHour{
+			Date:    model.DateMillis(pgtype.Date{Time: i.Timestamp.Time, Valid: true}),
+			StartAt: i.Timestamp.Time.UnixMilli(),
+			Agents:  *i.Agents,
+		})
 	}
 
 	return out
