@@ -327,20 +327,20 @@ func TestCreateShiftsWritesTheRowOnPostgres(t *testing.T) {
 		date              pgtype.Date
 		start, end        time.Time
 		ver, source       int
-		plannerRun        *int64
+		planningJob       *int64
 		pauseStart        time.Time
 		pauseCause, skill int64
 		skillCapacity     *int64
 		enabled           bool
 	)
 
-	row := conn.QueryRow(ctx, `SELECT s.schedule_at, s.start_at, s.end_at, s.ver, s.source, s.planner_run_id,
+	row := conn.QueryRow(ctx, `SELECT s.schedule_at, s.start_at, s.end_at, s.ver, s.source, s.planning_job_id,
        p.start_at, p.pause_cause_id, k.skill_id, k.capacity, k.enabled
 FROM wfm.agent_working_schedule s
          INNER JOIN wfm.agent_working_schedule_pause p ON p.agent_working_schedule_id = s.id
          INNER JOIN wfm.agent_working_schedule_skill k ON k.agent_working_schedule_id = s.id
 WHERE s.id = $1 AND s.working_schedule_agent_id = 1 AND s.domain_id = 1 AND s.created_by = 1`, ids[0])
-	if err := row.Scan(&date, &start, &end, &ver, &source, &plannerRun, &pauseStart, &pauseCause, &skill, &skillCapacity, &enabled); err != nil {
+	if err := row.Scan(&date, &start, &end, &ver, &source, &planningJob, &pauseStart, &pauseCause, &skill, &skillCapacity, &enabled); err != nil {
 		t.Fatalf("the shift, its pause and its skill: %v", err)
 	}
 
@@ -352,8 +352,8 @@ WHERE s.id = $1 AND s.working_schedule_agent_id = 1 AND s.domain_id = 1 AND s.cr
 		t.Errorf("times = %v, %v, %v; want %v, %v, %v", start, end, pauseStart, shift.Start, shift.End, shift.Pauses[0].Start)
 	}
 
-	if ver != 1 || source != 1 || plannerRun != nil {
-		t.Errorf("ver, source, planner_run_id = %d, %d, %v; want 1, manual, none", ver, source, plannerRun)
+	if ver != 1 || source != 1 || planningJob != nil {
+		t.Errorf("ver, source, planning_job_id = %d, %d, %v; want 1, manual, none", ver, source, planningJob)
 	}
 
 	if pauseCause != 1 || skill != 1 || skillCapacity == nil || *skillCapacity != 3 || enabled {

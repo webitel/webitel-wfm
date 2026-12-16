@@ -34,6 +34,7 @@ const (
 //	  schedule, which the absence deletes once confirmed
 //	storage.working_schedule.team_active - the team already has an active schedule on
 //	  overlapping dates; no agent or date
+//	storage.working_schedule.no_working_conditions - the agent has no working conditions; no date
 //
 // A WFM error has the body {"id", "code", "status", "detail"}. Errors are told apart by id, not
 // by HTTP status: 400 is both a validation error and a business refusal, 409 both a version

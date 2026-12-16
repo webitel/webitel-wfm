@@ -327,7 +327,12 @@ const (
 	lockUpdate rowLock = "UPDATE"
 )
 
-// lockSchedule reads the schedule under a row lock; the caller checks its state.
+const schedulePlanningSQL = `
+SELECT EXISTS (SELECT 1
+               FROM wfm.job
+               WHERE domain_id = $1 AND working_schedule_id = $2 AND kind = 'planning' AND state IN ('queued', 'running'))`
+
+// lockSchedule reads the schedule under a row lock and refuses one being planned; the caller checks its state.
 func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, lock rowLock) (*shiftSchedule, error) {
 	q := builder.Select("ws.state", "ws.ver", "ws.team_id", "ws.calendar_id", "ws.start_date_at", "ws.end_date_at", "tz.sys_name AS time_zone").
 		From("wfm.working_schedule ws").
@@ -338,6 +343,16 @@ func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, 
 	schedule := shiftSchedule{ID: scheduleID, DomainID: domainID}
 	if err := tx.Primary().Get(ctx, &schedule, sql, args...); err != nil {
 		return nil, err
+	}
+
+	// A statement of its own: the lock's snapshot predates a job queued while it waited.
+	var planning bool
+	if err := tx.Primary().Get(ctx, &planning, schedulePlanningSQL, domainID, scheduleID); err != nil {
+		return nil, err
+	}
+
+	if planning {
+		return nil, errors.Wrap(ErrWorkingSchedulePlanning, errors.WithValue("working_schedule_id", scheduleID))
 	}
 
 	zone, err := time.LoadLocation(schedule.TimeZone)

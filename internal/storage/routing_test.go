@@ -196,8 +196,8 @@ func TestUpdateWorkingScheduleReadsBackFromPrimary(t *testing.T) {
 		t.Errorf("update returned %q, want %q: the read-back went to a lagging standby", out.Name, "renamed")
 	}
 
-	// The header lock, the UPDATE, then the read-back.
-	assertAsked(t, tr.asked, "primary", "primary", "primary")
+	// The header lock, the planning check, the UPDATE, then the read-back.
+	assertAsked(t, tr.asked, "primary", "primary", "primary", "primary")
 }
 
 func TestCreateWorkingScheduleReadsBackFromPrimary(t *testing.T) {
@@ -244,8 +244,8 @@ func TestUpdateWorkingScheduleAddAgentsReadsBackFromPrimary(t *testing.T) {
 		t.Errorf("add agents returned %+v, want the agent just added: the read-back went to a lagging standby", out)
 	}
 
-	// The state lock, the INSERT, then the read-back.
-	assertAsked(t, tr.asked, "primary", "primary", "primary")
+	// The state lock, the planning check, the INSERT, then the read-back.
+	assertAsked(t, tr.asked, "primary", "primary", "primary", "primary")
 }
 
 // A client rereads the schedule by id straight after saving, so that read
@@ -458,8 +458,8 @@ func TestWorkingScheduleWritesRunOnPrimary(t *testing.T) {
 				t.Errorf("returned %d, want %d", got, tc.want)
 			}
 
-			// The state lock, then the write.
-			assertAsked(t, tr.asked, "primary", "primary")
+			// The state lock, the planning check, then the write.
+			assertAsked(t, tr.asked, "primary", "primary", "primary")
 		})
 	}
 }
