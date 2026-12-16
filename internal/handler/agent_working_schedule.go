@@ -165,8 +165,7 @@ func unmarshalShiftProto(in *pb.AgentScheduleShift) *model.Shift {
 		pauses = append(pauses, pause)
 	}
 
-	// In UTC, so the day a shift may last does not follow the server's zone.
-	return &model.Shift{Start: time.UnixMilli(in.GetStartAt()).UTC(), End: time.UnixMilli(in.GetEndAt()).UTC(), Pauses: pauses, Skills: unmarshalShiftSkills(in.GetSkills())}
+	return &model.Shift{Start: time.UnixMilli(in.GetStartAt()), End: time.UnixMilli(in.GetEndAt()), Pauses: pauses, Skills: unmarshalShiftSkills(in.GetSkills())}
 }
 
 func marshalAgentWorkingScheduleBulkProto(in []*model.AgentWorkingSchedule) []*pb.AgentWorkingSchedule {

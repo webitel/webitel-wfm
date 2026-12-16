@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	ErrShiftDuration       = errors.InvalidArgument("invalid input: a shift should end after it starts, within 24 hours", errors.WithID("model.shift.duration"))
+	ErrShiftDuration       = errors.InvalidArgument("invalid input: a shift should end after it starts, within a day", errors.WithID("model.shift.duration"))
 	ErrShiftPauseOutside   = errors.InvalidArgument("invalid input: a pause should end after it starts, inside its shift", errors.WithID("model.shift.pause_outside"))
 	ErrShiftPauseOverlap   = errors.InvalidArgument("invalid input: the pauses of a shift should not overlap", errors.WithID("model.shift.pause_overlap"))
 	ErrShiftRequestOverlap = errors.InvalidArgument("invalid input: the shifts of an agent should not overlap", errors.WithID("model.shift.request_overlap"))
@@ -38,11 +38,10 @@ type ShiftSkill struct {
 	Enabled  bool
 }
 
-// Validate checks the shift on its own. Sorted by start, intervals overlap only if
-// two neighbors do.
-func (s *Shift) Validate() error {
-	// A day on the clock of the start's zone: a template's shift is in the calendar's, where a day may last 25 hours.
-	if !s.Start.Before(s.End) || s.End.After(s.Start.AddDate(0, 0, 1)) {
+// Validate checks the shift on its own, a day being one of the calendar's zone: 25 hours the
+// night the clocks go back. Sorted by start, intervals overlap only if two neighbors do.
+func (s *Shift) Validate(zone *time.Location) error {
+	if !s.Start.Before(s.End) || s.End.After(s.Start.In(zone).AddDate(0, 0, 1)) {
 		return s.invalid(ErrShiftDuration)
 	}
 
@@ -69,10 +68,10 @@ func (s *Shift) Validate() error {
 	return nil
 }
 
-// ValidateShifts validates each shift and that the shifts of an agent do not overlap.
-func ValidateShifts(in []*Shift) error {
+// ValidateShifts validates each shift in zone and that the shifts of an agent do not overlap.
+func ValidateShifts(in []*Shift, zone *time.Location) error {
 	for _, shift := range in {
-		if err := shift.Validate(); err != nil {
+		if err := shift.Validate(zone); err != nil {
 			return err
 		}
 	}

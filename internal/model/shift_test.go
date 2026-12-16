@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"testing"
@@ -47,6 +48,7 @@ func TestValidateShifts(t *testing.T) {
 	cases := []struct {
 		name string
 		in   []*Shift
+		zone *time.Location // Kyiv when nil
 		want error
 	}{
 		{
@@ -64,17 +66,23 @@ func TestValidateShifts(t *testing.T) {
 			want: ErrShiftDuration,
 		},
 		{
-			name: "25 hours at a fixed offset, over the night the clocks go back",
+			name: "a day of 25 hours, the night the clocks go back",
 			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:00+02")},
+		},
+		{
+			name: "the same 25 hours in a zone without clock changes",
+			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:00+02")},
+			zone: time.UTC,
 			want: ErrShiftDuration,
 		},
 		{
-			name: "a whole day of 25 hours in the calendar's zone, the night the clocks go back",
-			in:   []*Shift{{AgentID: 1, Start: time.Date(2026, 10, 25, 0, 0, 0, 0, kyiv), End: time.Date(2026, 10, 26, 0, 0, 0, 0, kyiv)}},
+			name: "a minute past a day of 25 hours",
+			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:01+02")},
+			want: ErrShiftDuration,
 		},
 		{
-			name: "a minute past that day",
-			in:   []*Shift{{AgentID: 1, Start: time.Date(2026, 10, 25, 0, 0, 0, 0, kyiv), End: time.Date(2026, 10, 26, 0, 1, 0, 0, kyiv)}},
+			name: "24 hours over the night the clocks go forward, more than a day on the clock",
+			in:   []*Shift{shiftAt(t, 1, "2026-03-28 23:30+02", "2026-03-30 00:30+03")},
 			want: ErrShiftDuration,
 		},
 		{
@@ -139,7 +147,7 @@ func TestValidateShifts(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := ValidateShifts(tc.in); !errors.Is(err, tc.want) {
+			if err := ValidateShifts(tc.in, cmp.Or(tc.zone, kyiv)); !errors.Is(err, tc.want) {
 				t.Errorf("err = %v, want %v", err, tc.want)
 			}
 		})

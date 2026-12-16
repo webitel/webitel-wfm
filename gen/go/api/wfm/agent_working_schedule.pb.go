@@ -1478,7 +1478,7 @@ const file_agent_working_schedule_proto_rawDesc = "" +
 	"\x04etag\x18\x0e \x01(\tR\x04etag\x12(\n" +
 	"\x06source\x18\x0f \x01(\x0e2\x10.wfm.ShiftSourceR\x06source\x12&\n" +
 	"\x0fplanning_job_id\x18\x10 \x01(\x03R\rplanningJobId:\x8e\x01\xbaH\x8a\x01\x1a\x87\x01\n" +
-	"\x04time\x127a shift ends after it starts and lasts at most 24 hours\x1aFthis.start_at < this.end_at && this.end_at - this.start_at <= 86400000J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\r\x10\x0e\"\xc3\x01\n" +
+	"\x04time\x127a shift ends after it starts and lasts at most 25 hours\x1aFthis.start_at < this.end_at && this.end_at - this.start_at <= 90000000J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\r\x10\x0e\"\xc3\x01\n" +
 	"\rAgentSchedule\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\x03R\x04date\x12\x16\n" +
 	"\x06locked\x18\x02 \x01(\bR\x06locked\x12*\n" +

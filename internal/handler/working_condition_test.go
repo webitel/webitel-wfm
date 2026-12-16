@@ -30,6 +30,7 @@ func TestValidatorTakesLookupBounds(t *testing.T) {
 	shifts := func(start, end int32) *pb.ShiftTemplate {
 		return &pb.ShiftTemplate{Name: "shifts", Times: []*pb.ShiftTemplateTime{{Start: start, End: end}}}
 	}
+	shift := func(ms int64) *pb.AgentScheduleShift { return &pb.AgentScheduleShift{StartAt: 1, EndAt: 1 + ms} }
 
 	for name, tc := range map[string]struct {
 		msg proto.Message
@@ -61,6 +62,8 @@ func TestValidatorTakesLookupBounds(t *testing.T) {
 		"a whole day":                  {msg: shifts(0, 1440), ok: true},
 		"a shift with no length":       {msg: shifts(540, 540)},
 		"a start at the next midnight": {msg: shifts(1440, 0)},
+		"a shift of 25 hours":          {msg: shift(90000000), ok: true},
+		"a shift over 25 hours":        {msg: shift(90000001)},
 	} {
 		// A refusal is a validation error; a runtime error of a rule would reach the client as a server error.
 		var verr *protovalidate.ValidationError
