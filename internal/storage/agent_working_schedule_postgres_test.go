@@ -43,7 +43,7 @@ VALUES (1, 1, 'read', 1, 1, 1, '2026-11-01', '2026-11-30'),
        (4, 1, 'archived', 4, 1, 1, '2026-11-01', '2026-11-30');
 INSERT INTO wfm.working_schedule_agent (id, domain_id, working_schedule_id, agent_id)
 VALUES (1, 1, 1, 1), (2, 1, 1, 2), (3, 1, 2, 1), (4, 1, 3, 1), (5, 1, 4, 1), (6, 1, 1, 3);
-INSERT INTO wfm.agent_working_schedule (id, domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at, source, planner_run_id)
+INSERT INTO wfm.agent_working_schedule (id, domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at, source, planning_job_id)
 VALUES (11, 1, 1, 1, '2026-11-02', '2026-11-02 14:00+02', '2026-11-02 18:00+02', 1, NULL),
        (10, 1, 1, 1, '2026-11-02', '2026-11-02 09:00+02', '2026-11-02 13:00+02', 1, NULL),
        (12, 1, 1, 1, '2026-11-03', '2026-11-03 22:00+02', '2026-11-04 06:00+02', 2, 44),
@@ -98,8 +98,8 @@ func cells(t *testing.T, in []*model.AgentWorkingSchedule) []string {
 
 			for _, s := range cell.Shifts {
 				line += fmt.Sprintf(" | %d %s-%s on %s v%d src%d", s.ID, hm(s.StartAt), hm(s.EndAt), s.WorkingDate.Time.Format("01-02"), s.Ver, s.Source)
-				if s.PlannerRunID != nil {
-					line += fmt.Sprintf(" run%d", *s.PlannerRunID)
+				if s.PlanningJobID != nil {
+					line += fmt.Sprintf(" run%d", *s.PlanningJobID)
 				}
 
 				line += " by " + name(&s.CreatedBy)

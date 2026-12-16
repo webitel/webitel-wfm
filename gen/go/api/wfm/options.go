@@ -558,6 +558,28 @@ var WebitelAPI = WebitelServicesInfo{
 					},
 				},
 			},
+			"PlanWorkingSchedule": WebitelMethod{
+				Access: 2,
+				Input:  "PlanWorkingScheduleRequest",
+				Output: "PlanWorkingScheduleResponse",
+				HttpBindings: []*HttpBinding{
+					{
+						Path:   "/wfm/lookups/working_schedules/{id}/plan",
+						Method: "POST",
+					},
+				},
+			},
+			"CancelWorkingSchedulePlanning": WebitelMethod{
+				Access: 2,
+				Input:  "CancelWorkingSchedulePlanningRequest",
+				Output: "CancelWorkingSchedulePlanningResponse",
+				HttpBindings: []*HttpBinding{
+					{
+						Path:   "/wfm/lookups/working_schedules/{id}/plan",
+						Method: "DELETE",
+					},
+				},
+			},
 			"DeleteWorkingSchedule": WebitelMethod{
 				Access: 3,
 				Input:  "DeleteWorkingScheduleRequest",

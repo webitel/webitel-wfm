@@ -1157,8 +1157,8 @@ type AgentScheduleShift struct {
 	Etag string `protobuf:"bytes,14,opt,name=etag,proto3" json:"etag,omitempty"`
 	// Set by the server.
 	Source ShiftSource `protobuf:"varint,15,opt,name=source,proto3,enum=wfm.ShiftSource" json:"source,omitempty"`
-	// Set by the server for a planner's shift: the planning run that wrote it.
-	PlannerRunId  int64 `protobuf:"varint,16,opt,name=planner_run_id,json=plannerRunId,proto3" json:"planner_run_id,omitempty"`
+	// Set by the server for a planner's shift: the planning job that wrote it.
+	PlanningJobId int64 `protobuf:"varint,16,opt,name=planning_job_id,json=planningJobId,proto3" json:"planning_job_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1284,9 +1284,9 @@ func (x *AgentScheduleShift) GetSource() ShiftSource {
 	return ShiftSource_SHIFT_SOURCE_UNSPECIFIED
 }
 
-func (x *AgentScheduleShift) GetPlannerRunId() int64 {
+func (x *AgentScheduleShift) GetPlanningJobId() int64 {
 	if x != nil {
-		return x.PlannerRunId
+		return x.PlanningJobId
 	}
 	return 0
 }
@@ -1517,7 +1517,7 @@ const file_agent_working_schedule_proto_rawDesc = "" +
 	"\x06_causeJ\x04\b\a\x10\bJ\x04\b\b\x10\t\"j\n" +
 	"\x17AgentScheduleShiftSkill\x12/\n" +
 	"\x05skill\x18\x01 \x01(\v2\x11.wfm.LookupEntityB\x06\xbaH\x03\xc8\x01\x01R\x05skill\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03\"\xbd\x05\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03\"\xbf\x05\n" +
 	"\x12AgentScheduleShift\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\x03R\bdomainId\x12\x1d\n" +
@@ -1536,8 +1536,8 @@ const file_agent_working_schedule_proto_rawDesc = "" +
 	" \x03(\v2\x1c.wfm.AgentScheduleShiftSkillR\x06skills\x12!\n" +
 	"\fworking_date\x18\x11 \x01(\x03R\vworkingDate\x12\x12\n" +
 	"\x04etag\x18\x0e \x01(\tR\x04etag\x12(\n" +
-	"\x06source\x18\x0f \x01(\x0e2\x10.wfm.ShiftSourceR\x06source\x12$\n" +
-	"\x0eplanner_run_id\x18\x10 \x01(\x03R\fplannerRunId:\x8e\x01\xbaH\x8a\x01\x1a\x87\x01\n" +
+	"\x06source\x18\x0f \x01(\x0e2\x10.wfm.ShiftSourceR\x06source\x12&\n" +
+	"\x0fplanning_job_id\x18\x10 \x01(\x03R\rplanningJobId:\x8e\x01\xbaH\x8a\x01\x1a\x87\x01\n" +
 	"\x04time\x127a shift ends after it starts and lasts at most 24 hours\x1aFthis.start_at < this.end_at && this.end_at - this.start_at <= 86400000J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\r\x10\x0e\"\xc3\x01\n" +
 	"\rAgentSchedule\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\x03R\x04date\x12\x16\n" +
