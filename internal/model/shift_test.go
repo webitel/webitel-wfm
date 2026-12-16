@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"testing"
@@ -13,7 +14,8 @@ func shiftAt(t *testing.T, agent int64, start, end string, pauses ...string) *Sh
 	t.Helper()
 
 	at := func(s string) time.Time {
-		ts, err := time.Parse("2006-01-02 15:04-07", s)
+		// Not time.Parse: an offset of the machine's zone would take that zone, with its clock changes.
+		ts, err := time.ParseInLocation("2006-01-02 15:04-07", s, time.UTC)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,6 +32,11 @@ func shiftAt(t *testing.T, agent int64, start, end string, pauses ...string) *Sh
 }
 
 func TestValidateShifts(t *testing.T) {
+	kyiv, err := time.LoadLocation("Europe/Kyiv")
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	withSkills := func(shift *Shift, ids ...int64) *Shift {
 		for _, id := range ids {
 			shift.Skills = append(shift.Skills, &ShiftSkill{Skill: LookupItem{ID: id}})
@@ -41,6 +48,7 @@ func TestValidateShifts(t *testing.T) {
 	cases := []struct {
 		name string
 		in   []*Shift
+		zone *time.Location // Kyiv when nil
 		want error
 	}{
 		{
@@ -58,8 +66,23 @@ func TestValidateShifts(t *testing.T) {
 			want: ErrShiftDuration,
 		},
 		{
-			name: "a shift over the night the clocks go back",
+			name: "a day of 25 hours, the night the clocks go back",
 			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:00+02")},
+		},
+		{
+			name: "the same 25 hours in a zone without clock changes",
+			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:00+02")},
+			zone: time.UTC,
+			want: ErrShiftDuration,
+		},
+		{
+			name: "a minute past a day of 25 hours",
+			in:   []*Shift{shiftAt(t, 1, "2026-10-24 22:00+03", "2026-10-25 22:01+02")},
+			want: ErrShiftDuration,
+		},
+		{
+			name: "24 hours over the night the clocks go forward, more than a day on the clock",
+			in:   []*Shift{shiftAt(t, 1, "2026-03-28 23:30+02", "2026-03-30 00:30+03")},
 			want: ErrShiftDuration,
 		},
 		{
@@ -124,7 +147,7 @@ func TestValidateShifts(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := ValidateShifts(tc.in); !errors.Is(err, tc.want) {
+			if err := ValidateShifts(tc.in, cmp.Or(tc.zone, kyiv)); !errors.Is(err, tc.want) {
 				t.Errorf("err = %v, want %v", err, tc.want)
 			}
 		})
