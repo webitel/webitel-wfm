@@ -1,0 +1,296 @@
+// Package planner places the shifts of a working schedule's team so that they cover the forecast.
+//
+// Time is a grid of 15-minute slots counted from local midnight of the first day in the calendar's zone. A day of a
+// clock change has 92 or 100 slots, so every local time goes through at, never through day*96.
+package planner
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+)
+
+const slotMinutes = 15
+
+// Problem is one working schedule: a team over a period.
+type Problem struct {
+	Zone  *time.Location `json:"-"`
+	First time.Time      `json:"first"` // the first day; only its date counts
+	Days  int            `json:"days"`
+
+	// Demand is the forecast: agents needed per slot. The forecast is hourly, so four equal slots.
+	Demand []int `json:"demand"`
+	// Windows are the calendar's working hours per day, len = Days; a zero Window means none.
+	Windows []Window `json:"windows"`
+	Agents  []Agent  `json:"agents"`
+
+	// ShortWeight is how many slots of overstaffing one slot of shortage is worth, >= 1.
+	ShortWeight int `json:"short_weight"`
+	// WeeklyRest is the least minutes of rest without a break that every calendar week gives an agent; 0 = none.
+	WeeklyRest int `json:"weekly_rest"`
+
+	from  time.Time
+	slots int
+	cands [][][]Span // agent → day → allowed spans
+	dayOf []int      // slot → day
+	weeks []Span     // calendar weeks, Monday to Monday, that touch the period; the first may start before 0
+	need  [][]bool   // agent → week → the weekly rest applies: a week inside the period that Busy alone leaves rested
+}
+
+// Window is a day's working hours in minutes from local midnight, Start < End.
+type Window struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
+// Interval is a shift template interval in minutes from local midnight; End <= Start crosses midnight.
+type Interval struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
+}
+
+// Agent is an agent of the team with their working conditions.
+type Agent struct {
+	Minutes  int        `json:"minutes"`  // workday duration; 0 = not set
+	Quota    int        `json:"quota"`    // most days with a shift in the period
+	Template []Interval `json:"template"` // nil: a shift Minutes long, starting every hour inside the day's hours
+	Blocked  []bool     `json:"blocked"`  // per day: an absence or a shift in another active schedule; nil = none
+	Busy     []Span     `json:"busy"`     // spans already taken, e.g. another schedule's night shift from the eve
+}
+
+// Span is a half-open range of slots.
+type Span struct {
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
+func (s Span) Len() int { return s.To - s.From }
+
+// Shift is a planned shift: an index into Problem.Agents, the day it starts on and its slots.
+type Shift struct {
+	Span
+
+	Agent int
+	Day   int
+}
+
+// init validates the problem and builds the candidate table.
+func (p *Problem) init() error {
+	if p.Zone == nil {
+		return errors.New("no zone")
+	}
+
+	y, m, d := p.First.Date()
+	p.from = time.Date(y, m, d, 0, 0, 0, 0, p.Zone)
+	p.slots = p.at(p.Days, 0)
+
+	switch {
+	case p.Days < 1:
+		return fmt.Errorf("days %d", p.Days)
+	case len(p.Demand) != p.slots:
+		return fmt.Errorf("demand has %d slots, the period %d", len(p.Demand), p.slots)
+	case len(p.Windows) != p.Days:
+		return fmt.Errorf("windows for %d days, the period has %d", len(p.Windows), p.Days)
+	case p.ShortWeight < 1:
+		return fmt.Errorf("short weight %d", p.ShortWeight)
+	case p.WeeklyRest < 0 || p.WeeklyRest%slotMinutes != 0 || p.WeeklyRest > 6*1440:
+		return fmt.Errorf("weekly rest %d", p.WeeklyRest)
+	}
+
+	for d, w := range p.Windows {
+		if w != (Window{}) && (w.Start < 0 || w.End > 1440 || w.Start >= w.End || w.Start%slotMinutes != 0 || w.End%slotMinutes != 0) {
+			return fmt.Errorf("day %d: window %v", d, w)
+		}
+	}
+
+	for i, a := range p.Agents {
+		if a.Minutes < 0 || a.Minutes%slotMinutes != 0 || a.Minutes > 1440 || a.Quota < 0 || (a.Blocked != nil && len(a.Blocked) != p.Days) {
+			return fmt.Errorf("agent %d: %+v", i, a)
+		}
+
+		for _, t := range a.Template {
+			if t.Start < 0 || t.Start >= 1440 || t.End < 0 || t.End >= 1440 || t.Start%slotMinutes != 0 || t.End%slotMinutes != 0 {
+				return fmt.Errorf("agent %d: template %v", i, t)
+			}
+		}
+	}
+
+	p.cands = make([][][]Span, len(p.Agents))
+	for a := range p.Agents {
+		p.cands[a] = make([][]Span, p.Days)
+		for d := range p.Days {
+			p.cands[a][d] = p.candidates(a, d)
+		}
+	}
+
+	p.dayOf = make([]int, p.slots)
+	for d := range p.Days {
+		for t, end := p.at(d, 0), p.at(d+1, 0); t < end; t++ {
+			p.dayOf[t] = d
+		}
+	}
+
+	p.weeks = nil
+	for d := -((int(p.First.Weekday()) + 6) % 7); d < p.Days; d += 7 { // from the Monday on or before First
+		p.weeks = append(p.weeks, Span{p.at(d, 0), p.at(d+7, 0)})
+	}
+
+	p.need = make([][]bool, len(p.Agents))
+	for a := range p.Agents {
+		p.need[a] = make([]bool, len(p.weeks))
+		for w, wk := range p.weeks {
+			p.need[a][w] = p.WeeklyRest > 0 && wk.From >= 0 && wk.To <= p.slots && p.rested(a, w, func(int) Span { return Span{} })
+		}
+	}
+
+	return nil
+}
+
+// apart reports whether one agent may work both x and y: the earlier one, by start, ends its rest before the other
+// starts. The rest lasts at least twice the shift, as the labor code asks.
+func (p *Problem) apart(x, y Span) bool {
+	if y.From < x.From {
+		x, y = y, x
+	}
+
+	return x.To+2*x.Len() <= y.From
+}
+
+// weekOf is the index of the week holding slot t, t clamped into the period.
+func (p *Problem) weekOf(t int) int {
+	t = min(max(t, 0), p.slots-1)
+	w, _ := slices.BinarySearchFunc(p.weeks, t, func(wk Span, t int) int {
+		switch {
+		case wk.To <= t:
+			return -1
+		case wk.From > t:
+			return 1
+		}
+
+		return 0
+	})
+
+	return w
+}
+
+// weeksAround are the weeks a new shift s can take the weekly rest from: the rest it splits began at most WeeklyRest
+// before s, and the rest after s rests every later week the old one did.
+func (p *Problem) weeksAround(s Span) (lo, hi int) {
+	return p.weekOf(s.From - p.WeeklyRest/slotMinutes), p.weekOf(s.To)
+}
+
+// rested reports whether agent a rests WeeklyRest without a break starting in week w: shift(d) is their shift on day d
+// (zero Span = none), Busy spans count as work, and time outside the period is rest. A rest may run into the next week;
+// it counts for the week it starts in.
+func (p *Problem) rested(a, w int, shift func(d int) Span) bool {
+	r, wk := p.WeeklyRest/slotMinutes, p.weeks[w]
+
+	var buf [32]Span
+
+	busy := buf[:0]
+
+	if wk.From < p.slots && wk.To+r > 0 {
+		lo, hi := p.dayOf[max(wk.From, 0)], p.dayOf[min(wk.To+r, p.slots)-1]
+		for d := max(lo-2, 0); d <= hi; d++ { // a shift of an earlier day may run into the week
+			if s := shift(d); s.To > s.From {
+				busy = append(busy, s)
+			}
+		}
+	}
+
+	busy = append(busy, p.Agents[a].Busy...)
+	slices.SortFunc(busy, func(x, y Span) int { return x.From - y.From })
+
+	t := wk.From // the rest so far starts at t
+	for _, b := range busy {
+		if b.To <= t {
+			continue
+		}
+
+		if t >= wk.To {
+			return false
+		}
+
+		if b.From-t >= r {
+			return true
+		}
+
+		t = max(t, b.To)
+	}
+
+	return t < wk.To
+}
+
+// at is the slot of a local time: day d, minute m from its midnight; m >= 1440 runs into the next days. A time inside
+// a clock change gap moves forward, as time.Date does.
+func (p *Problem) at(d, m int) int {
+	y, mo, dd := p.First.Date()
+	t := time.Date(y, mo, dd+d+m/1440, 0, m%1440, 0, 0, p.Zone)
+
+	return int(t.Sub(p.from) / (slotMinutes * time.Minute))
+}
+
+// candidates are the spans agent a may work when starting on day d, before the rules between shifts:
+//   - with a template, each interval as is; End <= Start ends on the next day;
+//   - without one, Minutes long, starting at the day's window start and every hour after, ending inside the window;
+//     a day without a window uses the hours its forecast is above zero;
+//   - neither a template nor Minutes: nothing.
+//
+// A span that ends after the period, or is empty in a clock change gap, is dropped.
+func (p *Problem) candidates(a, d int) []Span {
+	ag := p.Agents[a]
+
+	var out []Span
+
+	add := func(s Span) {
+		if s.From < s.To && s.To <= p.slots {
+			out = append(out, s)
+		}
+	}
+
+	if ag.Template != nil {
+		for _, t := range ag.Template {
+			end := t.End
+			if end <= t.Start {
+				end += 1440
+			}
+
+			add(Span{p.at(d, t.Start), p.at(d, end)})
+		}
+
+		return out
+	}
+
+	if ag.Minutes == 0 {
+		return nil
+	}
+
+	w := p.Windows[d]
+	if w == (Window{}) {
+		first, last := -1, -1
+
+		for s, end := p.at(d, 0), p.at(d+1, 0); s < end; s++ {
+			if p.Demand[s] > 0 {
+				if first < 0 {
+					first = s
+				}
+
+				last = s + 1
+			}
+		}
+
+		for s := first; first >= 0 && s+ag.Minutes/slotMinutes <= last; s += 60 / slotMinutes {
+			add(Span{s, s + ag.Minutes/slotMinutes})
+		}
+
+		return out
+	}
+
+	for m := w.Start; m+ag.Minutes <= w.End; m += 60 {
+		s := p.at(d, m)
+		add(Span{s, s + ag.Minutes/slotMinutes})
+	}
+
+	return out
+}
