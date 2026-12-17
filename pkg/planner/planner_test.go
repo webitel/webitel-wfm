@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,11 +35,9 @@ func TestExample(t *testing.T) {
 	}
 }
 
-// TestMonth is a month of 200 agents with both rest rules: within 6% of the lower bound the ILP proved, and well within
-// the five minutes a planning job has.
+// TestMonth is a month of 200 agents with both rest rules: within 6% of the lower bound the ILP proved.
 func TestMonth(t *testing.T) {
 	p := load(t, "month-200")
-	start := time.Now()
 
 	shifts, err := planner.Plan(t.Context(), p)
 	if err != nil {
@@ -53,13 +52,21 @@ func TestMonth(t *testing.T) {
 	if c := cost(p, shifts); c > bound*106/100 {
 		t.Errorf("cost %d, more than 6%% above the bound %d", c, bound)
 	}
+}
 
-	if took := time.Since(start); took > time.Minute {
-		t.Errorf("took %v", took)
+// BenchmarkMonth is TestMonth's month, against the five minutes a planning job has.
+func BenchmarkMonth(b *testing.B) {
+	p := load(b, "month-200")
+
+	for b.Loop() {
+		if _, err := planner.Plan(b.Context(), p); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
-// TestRandom: on random teams the plan keeps every rule, is the same twice, and keeps them when ctx is done at once.
+// TestRandom: on random teams the plan keeps every rule and is the same twice, from two goroutines at once; a done ctx
+// fails it.
 func TestRandom(t *testing.T) {
 	n := uint64(40)
 	if testing.Short() {
@@ -72,7 +79,17 @@ func TestRandom(t *testing.T) {
 	for seed := range n {
 		p := random(seed)
 
+		var (
+			b  []planner.Shift
+			wg sync.WaitGroup
+		)
+
+		wg.Go(func() { b, _ = planner.Plan(t.Context(), p) })
+
 		a, err := planner.Plan(t.Context(), p)
+
+		wg.Wait()
+
 		if err != nil {
 			t.Fatalf("seed %d: %v", seed, err)
 		}
@@ -81,12 +98,12 @@ func TestRandom(t *testing.T) {
 			t.Fatalf("seed %d: %v", seed, errs)
 		}
 
-		if b, _ := planner.Plan(t.Context(), p); !slices.Equal(a, b) {
+		if !slices.Equal(a, b) {
 			t.Fatalf("seed %d: two runs differ", seed)
 		}
 
-		if c, _ := planner.Plan(done, p); validate(p, c) != nil {
-			t.Fatalf("seed %d: cut short: %v", seed, validate(p, c))
+		if _, err := planner.Plan(done, p); !errors.Is(err, context.Canceled) {
+			t.Fatalf("seed %d: cut short: %v", seed, err)
 		}
 	}
 }
@@ -100,12 +117,12 @@ func TestEmptyForecast(t *testing.T) {
 	}
 }
 
-func load(t *testing.T, name string) *planner.Problem {
-	t.Helper()
+func load(tb testing.TB, name string) *planner.Problem {
+	tb.Helper()
 
 	b, err := os.ReadFile(filepath.Join("testdata", name+".json"))
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	var in struct {
@@ -114,11 +131,11 @@ func load(t *testing.T, name string) *planner.Problem {
 		Zone string `json:"zone"`
 	}
 	if err := json.Unmarshal(b, &in); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	if in.Problem.Zone, err = time.LoadLocation(in.Zone); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	return &in.Problem

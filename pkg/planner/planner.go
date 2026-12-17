@@ -16,9 +16,11 @@ var ErrEmptyForecast = errors.New("the forecast is empty for the whole period")
 //
 // It is simulated annealing from no shifts: random moves, each kept if it does not raise the cost, and a worse one
 // with a chance that falls as the walk cools. The budget is moves, not time, and the seed is fixed, so a problem
-// always gets the same plan. A done ctx cuts the walk short; the plan so far keeps every rule.
+// always gets the same plan. A done ctx stops it with ctx.Err(). It only reads p, so goroutines may plan one Problem
+// at once.
 func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
-	if err := p.init(); err != nil {
+	g, err := newGrid(p)
+	if err != nil {
 		return nil, err
 	}
 
@@ -74,13 +76,13 @@ func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 	// pick is a candidate of agent a on day d other than not that keeps every rule: a random one, or every other time
 	// the one that adds the least cost; zero if none.
 	pick := func(a, d int, not Span) Span {
-		cs := p.cands[a][d]
+		cs := g.cands[a][d]
 		if len(cs) == 0 || p.Agents[a].Blocked != nil && p.Agents[a].Blocked[d] {
 			return Span{}
 		}
 
 		if rng.IntN(2) == 0 {
-			if c := cs[rng.IntN(len(cs))]; c != not && p.fits(a, plan[a], d, c) {
+			if c := cs[rng.IntN(len(cs))]; c != not && g.fits(a, plan[a], d, c) {
 				return c
 			}
 
@@ -92,13 +94,13 @@ func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 		least := math.MaxInt
 
 		for _, c := range cs {
-			g := 0
+			gain := 0
 			for t := c.From; t < c.To; t++ {
-				g += cost(def[t]-1) - cost(def[t])
+				gain += cost(def[t]-1) - cost(def[t])
 			}
 
-			if g < least && c != not && p.fits(a, plan[a], d, c) {
-				least, best = g, c
+			if gain < least && c != not && g.fits(a, plan[a], d, c) {
+				least, best = gain, c
 			}
 		}
 
@@ -110,7 +112,7 @@ func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 
 	for m := range moves {
 		if m&1023 == 0 && ctx.Err() != nil {
-			break
+			return nil, ctx.Err()
 		}
 
 		undo = undo[:0]
@@ -186,15 +188,15 @@ func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 
 // fits reports whether agent a may add c on day d to their shifts in plan: rest from Busy and from every shift, and
 // the weekly rest of every week c touches.
-func (p *Problem) fits(a int, plan []Span, d int, c Span) bool {
-	for _, b := range p.Agents[a].Busy {
-		if !p.apart(c, b) {
+func (g *grid) fits(a int, plan []Span, d int, c Span) bool {
+	for _, b := range g.Agents[a].Busy {
+		if !g.apart(c, b) {
 			return false
 		}
 	}
 
 	for e, o := range plan {
-		if e != d && o.To != 0 && !p.apart(c, o) {
+		if e != d && o.To != 0 && !g.apart(c, o) {
 			return false
 		}
 	}
@@ -207,9 +209,9 @@ func (p *Problem) fits(a int, plan []Span, d int, c Span) bool {
 		return plan[e]
 	}
 
-	lo, hi := p.weeksAround(c)
+	lo, hi := g.weeksAround(c)
 	for w := lo; w <= hi; w++ {
-		if p.need[a][w] && !p.rested(a, w, shift) {
+		if g.need[a][w] && !g.rested(a, w, shift) {
 			return false
 		}
 	}
