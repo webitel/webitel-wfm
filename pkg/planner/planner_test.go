@@ -1,0 +1,365 @@
+package planner_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/webitel/webitel-wfm/pkg/planner"
+)
+
+// TestExample is the day of the example in the specification: 16 agents of 8, 6 and 4 hours. The plan is the optimum,
+// one hour short at 10:00 and no overstaffing, where filling the rates in turn leaves 4 hours short and 11 over.
+func TestExample(t *testing.T) {
+	p := load(t, "example-day")
+
+	shifts, err := planner.Plan(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if errs := validate(p, shifts); errs != nil {
+		t.Fatal(errs)
+	}
+
+	if c := cost(p, shifts); c != 12 {
+		t.Errorf("cost %d, the optimum is 12", c)
+	}
+}
+
+// TestMonth is a month of 200 agents with both rest rules: within 6% of the lower bound the ILP proved.
+func TestMonth(t *testing.T) {
+	p := load(t, "month-200")
+
+	shifts, err := planner.Plan(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if errs := validate(p, shifts); errs != nil {
+		t.Fatal(errs[:min(len(errs), 5)])
+	}
+
+	const bound = 11296
+	if c := cost(p, shifts); c > bound*106/100 {
+		t.Errorf("cost %d, more than 6%% above the bound %d", c, bound)
+	}
+}
+
+// BenchmarkMonth is TestMonth's month, against the five minutes a planning job has.
+func BenchmarkMonth(b *testing.B) {
+	p := load(b, "month-200")
+
+	for b.Loop() {
+		if _, err := planner.Plan(b.Context(), p); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// TestRandom: on random teams the plan keeps every rule and is the same twice, from two goroutines at once; a done ctx
+// fails it.
+func TestRandom(t *testing.T) {
+	n := uint64(40)
+	if testing.Short() {
+		n = 10
+	}
+
+	done, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	for seed := range n {
+		p := random(seed)
+
+		var (
+			b  []planner.Shift
+			wg sync.WaitGroup
+		)
+
+		wg.Go(func() { b, _ = planner.Plan(t.Context(), p) })
+
+		a, err := planner.Plan(t.Context(), p)
+
+		wg.Wait()
+
+		if err != nil {
+			t.Fatalf("seed %d: %v", seed, err)
+		}
+
+		if errs := validate(p, a); errs != nil {
+			t.Fatalf("seed %d: %v", seed, errs)
+		}
+
+		if !slices.Equal(a, b) {
+			t.Fatalf("seed %d: two runs differ", seed)
+		}
+
+		if _, err := planner.Plan(done, p); !errors.Is(err, context.Canceled) {
+			t.Fatalf("seed %d: cut short: %v", seed, err)
+		}
+	}
+}
+
+func TestEmptyForecast(t *testing.T) {
+	p := load(t, "example-day")
+	p.Demand = make([]int, len(p.Demand))
+
+	if _, err := planner.Plan(t.Context(), p); !errors.Is(err, planner.ErrEmptyForecast) {
+		t.Errorf("err %v", err)
+	}
+}
+
+func load(tb testing.TB, name string) *planner.Problem {
+	tb.Helper()
+
+	b, err := os.ReadFile(filepath.Join("testdata", name+".json"))
+	if err != nil {
+		tb.Fatal(err)
+	}
+
+	var in struct {
+		planner.Problem
+
+		Zone string `json:"zone"`
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		tb.Fatal(err)
+	}
+
+	if in.Problem.Zone, err = time.LoadLocation(in.Zone); err != nil {
+		tb.Fatal(err)
+	}
+
+	return &in.Problem
+}
+
+// random is a team of up to eight agents over up to a month around a clock change or not, with templates up to a day
+// long, flexible shifts, absences, busy spans and the weekly rest on or off.
+func random(seed uint64) *planner.Problem {
+	rng := rand.New(rand.NewPCG(seed, 121))
+	zone := []string{"Europe/Kyiv", "UTC", "America/New_York", "America/Santiago"}[rng.IntN(4)]
+	loc, _ := time.LoadLocation(zone)
+	first := time.Date(2027, time.Month(1+rng.IntN(12)), 1+rng.IntN(28), 0, 0, 0, 0, time.UTC)
+	days := 1 + rng.IntN(31)
+	slots := slotOf(loc, first, days, 0)
+
+	p := &planner.Problem{
+		Zone: loc, First: first, Days: days, Demand: make([]int, slots), Windows: make([]planner.Window, days),
+		ShortWeight: 1 + rng.IntN(5), WeeklyRest: []int{0, 1440, 2520}[rng.IntN(3)],
+	}
+	for h := range (slots + 3) / 4 {
+		v := rng.IntN(4)
+		for s := 4 * h; s < min(4*h+4, slots); s++ {
+			p.Demand[s] = v
+		}
+	}
+
+	for d := range p.Windows {
+		if rng.IntN(4) > 0 {
+			start := 60 * rng.IntN(12)
+			p.Windows[d] = planner.Window{Start: start, End: min(1440, start+60*(4+rng.IntN(12)))}
+		}
+	}
+
+	for range 1 + rng.IntN(8) {
+		ag := planner.Agent{Quota: rng.IntN(days + 2), Minutes: []int{0, 240, 360, 480, 720}[rng.IntN(5)]}
+		if rng.IntN(2) == 0 {
+			for range 1 + rng.IntN(3) {
+				start := 60 * rng.IntN(24)
+				ag.Template = append(ag.Template, planner.Interval{Start: start, End: (start + []int{240, 480, 720, 1440}[rng.IntN(4)]) % 1440})
+			}
+		}
+
+		if rng.IntN(3) == 0 {
+			ag.Blocked = make([]bool, days)
+			ag.Blocked[rng.IntN(days)] = true
+		}
+
+		if rng.IntN(3) == 0 {
+			from := rng.IntN(max(slots-48, 1))
+			ag.Busy = append(ag.Busy, planner.Span{From: from, To: min(slots, from+8+rng.IntN(40))})
+		}
+
+		p.Agents = append(p.Agents, ag)
+	}
+
+	return p
+}
+
+// slotOf is the slot of minute m of local day d from First, by its own time math rather than the planner's.
+func slotOf(loc *time.Location, first time.Time, d, m int) int {
+	y, mo, dd := first.Date()
+
+	return int(time.Date(y, mo, dd+d, m/60, m%60, 0, 0, loc).Sub(time.Date(y, mo, dd, 0, 0, 0, 0, loc)) / (15 * time.Minute))
+}
+
+func cost(p *planner.Problem, shifts []planner.Shift) int {
+	cover := make([]int, len(p.Demand))
+
+	for _, s := range shifts {
+		for t := s.From; t < s.To; t++ {
+			cover[t]++
+		}
+	}
+
+	c := 0
+	for t, d := range p.Demand {
+		c += p.ShortWeight*max(d-cover[t], 0) + max(cover[t]-d, 0)
+	}
+
+	return c
+}
+
+// validate lists every rule a plan breaks, from the problem's fields alone.
+func validate(p *planner.Problem, shifts []planner.Shift) []error {
+	slot := func(d, m int) int { return slotOf(p.Zone, p.First, d, m) }
+	slots := slot(p.Days, 0)
+
+	// allowed are the spans agent a may work starting on day d.
+	allowed := func(a, d int) []planner.Span {
+		ag := p.Agents[a]
+
+		var out []planner.Span
+
+		keep := func(from, to int) {
+			if from < to && to <= slots {
+				out = append(out, planner.Span{From: from, To: to})
+			}
+		}
+
+		if ag.Template != nil {
+			for _, t := range ag.Template {
+				to := slot(d, t.End)
+				if t.End <= t.Start {
+					to = slot(d+1, t.End)
+				}
+
+				keep(slot(d, t.Start), to)
+			}
+
+			return out
+		}
+
+		n := ag.Minutes / 15
+		if n == 0 {
+			return nil
+		}
+
+		if w := p.Windows[d]; w != (planner.Window{}) {
+			for m := w.Start; m+ag.Minutes <= w.End; m += 60 {
+				keep(slot(d, m), slot(d, m)+n)
+			}
+
+			return out
+		}
+
+		first, last := -1, -1
+
+		for s := slot(d, 0); s < slot(d+1, 0); s++ {
+			if p.Demand[s] > 0 {
+				if first < 0 {
+					first = s
+				}
+
+				last = s + 1
+			}
+		}
+
+		for s := first; first >= 0 && s+n <= last; s += 4 {
+			keep(s, s+n)
+		}
+
+		return out
+	}
+
+	near := func(x, y planner.Span) bool {
+		if y.From < x.From {
+			x, y = y, x
+		}
+
+		return y.From < x.To+2*(x.To-x.From)
+	}
+
+	r := p.WeeklyRest / 15
+	// rested: r free slots start in week w; trying w.From and span ends is enough, as every free run starts at one.
+	rested := func(w planner.Span, spans []planner.Span) bool {
+		starts := make([]int, 0, 1+len(spans))
+
+		starts = append(starts, w.From)
+		for _, s := range spans {
+			starts = append(starts, s.To)
+		}
+
+		return slices.ContainsFunc(starts, func(t int) bool {
+			return w.From <= t && t < w.To && !slices.ContainsFunc(spans, func(s planner.Span) bool { return s.From < t+r && t < s.To })
+		})
+	}
+
+	var weeks []planner.Span // calendar weeks inside the period
+
+	for d := (8 - int(p.First.Weekday())) % 7; r > 0 && d+7 <= p.Days; d += 7 {
+		weeks = append(weeks, planner.Span{From: slot(d, 0), To: slot(d+7, 0)})
+	}
+
+	var errs []error
+
+	mine := make([][]planner.Shift, len(p.Agents))
+	for _, s := range shifts {
+		if s.Agent < 0 || s.Agent >= len(p.Agents) || s.Day < 0 || s.Day >= p.Days {
+			errs = append(errs, fmt.Errorf("out of range: %+v", s))
+
+			continue
+		}
+
+		if !slices.Contains(allowed(s.Agent, s.Day), s.Span) {
+			errs = append(errs, fmt.Errorf("not a candidate: %+v", s))
+		}
+
+		if b := p.Agents[s.Agent].Blocked; b != nil && b[s.Day] {
+			errs = append(errs, fmt.Errorf("blocked day: %+v", s))
+		}
+
+		mine[s.Agent] = append(mine[s.Agent], s)
+	}
+
+	for a, ss := range mine {
+		ag := p.Agents[a]
+		if len(ss) > ag.Quota {
+			errs = append(errs, fmt.Errorf("agent %d: %d shifts, quota %d", a, len(ss), ag.Quota))
+		}
+
+		all := slices.Clone(ag.Busy)
+
+		for k, s := range ss {
+			for _, o := range ss[:k] {
+				if o.Day == s.Day || near(o.Span, s.Span) {
+					errs = append(errs, fmt.Errorf("agent %d: %+v and %+v share a day or a rest", a, o, s))
+				}
+			}
+
+			for _, b := range ag.Busy {
+				if near(b, s.Span) {
+					errs = append(errs, fmt.Errorf("agent %d: %+v within the rest of busy %+v", a, s, b))
+				}
+			}
+
+			all = append(all, s.Span)
+		}
+
+		for _, w := range weeks {
+			if rested(w, ag.Busy) && !rested(w, all) {
+				errs = append(errs, fmt.Errorf("agent %d: no weekly rest in %+v", a, w))
+			}
+		}
+	}
+
+	return errs
+}

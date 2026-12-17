@@ -1,0 +1,27 @@
+{
+ "zone": "Europe/Kyiv",
+ "first": "2027-01-11T00:00:00Z",
+ "days": 1,
+ "short_weight": 3,
+ "weekly_rest": 2520,
+ "windows": [{"start":480,"end":1200}],
+ "demand": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,6,6,6,6,10,10,10,10,12,12,12,12,12,12,12,12,10,10,10,10,8,8,8,8,8,8,8,8,10,10,10,10,9,9,9,9,6,6,6,6,3,3,3,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+ "agents": [
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":480,"quota":1},
+  {"minutes":360,"quota":1},
+  {"minutes":360,"quota":1},
+  {"minutes":360,"quota":1},
+  {"minutes":360,"quota":1},
+  {"minutes":240,"quota":1},
+  {"minutes":240,"quota":1},
+  {"minutes":240,"quota":1},
+  {"minutes":240,"quota":1}
+ ]
+}
