@@ -11,6 +11,7 @@ import (
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
+	pb "github.com/webitel/webitel-wfm/gen/go/api/wfm"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql/builder"
 	"github.com/webitel/webitel-wfm/internal/model"
@@ -62,7 +63,7 @@ func (a *AgentWorkingSchedule) CreateShifts(ctx context.Context, user *model.Sig
 			return model.Refuse(ErrShiftsRefused, violations...)
 		}
 
-		ids, err = insertShifts(ctx, tx, user, schedule, in)
+		ids, err = insertShifts(ctx, tx, user, schedule, in, nil)
 
 		return err
 	})
@@ -131,7 +132,7 @@ func (a *AgentWorkingSchedule) CreateTemplateShifts(ctx context.Context, user *m
 			return nil
 		}
 
-		_, err = insertShifts(ctx, tx, user, schedule, in)
+		_, err = insertShifts(ctx, tx, user, schedule, in, nil)
 
 		return err
 	})
@@ -334,14 +335,8 @@ SELECT EXISTS (SELECT 1
 
 // lockSchedule reads the schedule under a row lock and refuses one being planned; the caller checks its state.
 func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, lock rowLock) (*shiftSchedule, error) {
-	q := builder.Select("ws.state", "ws.ver", "ws.team_id", "ws.calendar_id", "ws.start_date_at", "ws.end_date_at", "tz.sys_name AS time_zone").
-		From("wfm.working_schedule ws").
-		Join("flow.calendar c", "c.id = ws.calendar_id").
-		Join("flow.calendar_timezones tz", "tz.id = c.timezone_id")
-	sql, args := q.Where(q.Equal("ws.domain_id", domainID), q.Equal("ws.id", scheduleID)).SQL("FOR " + string(lock) + " OF ws").Build()
-
-	schedule := shiftSchedule{ID: scheduleID, DomainID: domainID}
-	if err := tx.Primary().Get(ctx, &schedule, sql, args...); err != nil {
+	schedule, err := readSchedule(ctx, tx, domainID, scheduleID, lock)
+	if err != nil {
 		return nil, err
 	}
 
@@ -353,6 +348,22 @@ func lockSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, 
 
 	if planning {
 		return nil, errors.Wrap(ErrWorkingSchedulePlanning, errors.WithValue("working_schedule_id", scheduleID))
+	}
+
+	return schedule, nil
+}
+
+// readSchedule reads the schedule under a row lock; only the planning job writes without lockSchedule's check.
+func readSchedule(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64, lock rowLock) (*shiftSchedule, error) {
+	q := builder.Select("ws.state", "ws.ver", "ws.team_id", "ws.calendar_id", "ws.start_date_at", "ws.end_date_at", "tz.sys_name AS time_zone").
+		From("wfm.working_schedule ws").
+		Join("flow.calendar c", "c.id = ws.calendar_id").
+		Join("flow.calendar_timezones tz", "tz.id = c.timezone_id")
+	sql, args := q.Where(q.Equal("ws.domain_id", domainID), q.Equal("ws.id", scheduleID)).SQL("FOR " + string(lock) + " OF ws").Build()
+
+	schedule := shiftSchedule{ID: scheduleID, DomainID: domainID}
+	if err := tx.Primary().Get(ctx, &schedule, sql, args...); err != nil {
+		return nil, err
 	}
 
 	zone, err := time.LoadLocation(schedule.TimeZone)
@@ -539,7 +550,8 @@ func compactViolations(out []model.Violation) []model.Violation {
 	})
 }
 
-func insertShifts(ctx context.Context, tx dbsql.Tx, user *model.SignedInUser, s *shiftSchedule, in []*model.Shift) ([]int64, error) {
+// insertShifts writes manual shifts, or the planner's of job when it is not nil.
+func insertShifts(ctx context.Context, tx dbsql.Tx, user *model.SignedInUser, s *shiftSchedule, in []*model.Shift, job *int64) ([]int64, error) {
 	batch := tx.Primary().Batch()
 
 	for _, shift := range in {
@@ -551,6 +563,9 @@ func insertShifts(ctx context.Context, tx dbsql.Tx, user *model.SignedInUser, s 
 			"start_at":                  shift.Start,
 			"end_at":                    shift.End,
 		}}
+		if job != nil {
+			columns[0]["source"], columns[0]["planning_job_id"] = int16(pb.ShiftSource_SHIFT_SOURCE_PLANNER), *job
+		}
 
 		cte := withChildren(builder.CTE(builder.With("shift").As(builder.Insert(agentWorkingScheduleTable, columns).SQL("RETURNING id"))), user, shift)
 

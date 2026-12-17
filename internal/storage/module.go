@@ -13,5 +13,6 @@ var Module = fx.Module("storage",
 		fx.Annotate(NewWorkingSchedule, fx.As(new(WorkingScheduleManager))),
 		fx.Annotate(NewAgentWorkingSchedule, fx.As(new(AgentWorkingScheduleManager))),
 		fx.Annotate(NewJob, fx.As(new(JobManager))),
+		fx.Annotate(NewPlanning, fx.As(new(PlanningManager))),
 	),
 )

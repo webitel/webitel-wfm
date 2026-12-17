@@ -33,6 +33,15 @@ func TestMain(m *testing.M) {
 func newJobs(t *testing.T) (*storage.Job, *pgx.Conn) {
 	t.Helper()
 
+	db, conn := newDB(t, "")
+
+	return storage.NewJob(db), conn
+}
+
+// newDB is a migrated database with seed run on it.
+func newDB(t *testing.T, seed string) (dbsql.Store, *pgx.Conn) {
+	t.Helper()
+
 	ctx := context.Background()
 	dsn := migrationstest.Up(t, migrations.Embed)
 
@@ -43,6 +52,10 @@ func newJobs(t *testing.T) (*storage.Job, *pgx.Conn) {
 
 	t.Cleanup(func() { _ = conn.Close(ctx) })
 
+	if _, err := conn.Exec(ctx, seed); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
 	pm, err := pgw.NewPoolManager(ctx, pgw.WithPrimaryConfig(pgw.PrimaryConfig{DSN: dsn, MaxConns: 8}))
 	if err != nil {
 		t.Fatalf("pool manager: %v", err)
@@ -52,7 +65,7 @@ func newJobs(t *testing.T) (*storage.Job, *pgx.Conn) {
 
 	t.Cleanup(func() { _ = db.Close() })
 
-	return storage.NewJob(db), conn
+	return db, conn
 }
 
 type jobHandler struct {
