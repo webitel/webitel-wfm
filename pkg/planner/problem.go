@@ -62,6 +62,7 @@ type Agent struct {
 	Template []Interval `json:"template"` // nil: a shift Minutes long, starting every hour inside the day's hours
 	Blocked  []bool     `json:"blocked"`  // per day: an absence or a shift in another active schedule; nil = none
 	Busy     []Span     `json:"busy"`     // spans already taken, e.g. another schedule's night shift from the eve
+	Pauses   []int      `json:"pauses"`   // the pause template: minutes of each pause, in order
 }
 
 // Span is a half-open range of slots.
@@ -78,6 +79,8 @@ type Shift struct {
 
 	Agent int
 	Day   int
+	// Pauses are the slots the agent's first template pauses start at; a shift too short for all gets fewer.
+	Pauses []int
 }
 
 // newGrid validates the problem and builds the candidate table.
@@ -112,6 +115,12 @@ func newGrid(p *Problem) (*grid, error) {
 	for i, a := range p.Agents {
 		if a.Minutes < 0 || a.Minutes%slotMinutes != 0 || a.Minutes > 1440 || a.Quota < 0 || (a.Blocked != nil && len(a.Blocked) != p.Days) {
 			return nil, fmt.Errorf("agent %d: %+v", i, a)
+		}
+
+		for _, m := range a.Pauses {
+			if m <= 0 || m > 1440 {
+				return nil, fmt.Errorf("agent %d: pause %d", i, m)
+			}
 		}
 
 		for _, t := range a.Template {

@@ -16,14 +16,17 @@ import (
 	"github.com/webitel/webitel-wfm/internal/model"
 )
 
-// Agent 1 works 7.5 hours on a 08:00-16:00 template and has a manual shift on the 20th in schedule 1; the team
-// plans by forecast calculation 7.
+// Agent 1 works 7.5 hours on a 08:00-16:00 template, pauses by its working condition's template and has a manual
+// shift on the 20th in schedule 1; agent 2 has a pause template of their own. The team plans by forecast calculation 7.
 const planningSeed = planSeed + `
 INSERT INTO wfm.shift_template (id, domain_id, created_by, updated_by, name, times)
 VALUES (1, 1, 1, 1, 'day', '[{"start": 480, "end": 960}]');
 INSERT INTO wfm.working_condition (id, domain_id, created_by, updated_by, name, pause_template_id, shift_template_id, workday_hours, workdays_per_month)
 VALUES (2, 1, 1, 1, 'day', 1, 1, 7.5, 20);
 UPDATE wfm.agent_working_conditions SET working_condition_id = 2 WHERE agent_id = 1;
+INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VALUES (2, 1, 1, 1, 'own');
+INSERT INTO wfm.pause_template_cause (domain_id, pause_template_id, pause_cause_id, duration) VALUES (1, 1, NULL, 15), (1, 1, 1, 60), (1, 1, NULL, 10), (1, 2, NULL, 30);
+UPDATE wfm.agent_working_conditions SET pause_template_id = 2 WHERE agent_id = 2;
 UPDATE call_center.cc_team SET forecast_calculation_id = 7 WHERE id = 1;
 INSERT INTO wfm.agent_working_schedule (domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at)
 VALUES (1, 1, 1, '2026-11-20', '2026-11-20 09:00+02', '2026-11-20 17:00+02');`
@@ -53,12 +56,17 @@ func TestPlanningInputOnPostgres(t *testing.T) {
 			absent = append(absent, d.Format("01-02"))
 		}
 
-		got = append(got, fmt.Sprintf("%d %v %v %v busy %v absent %v", a.ID, deref(a.WorkdayHours), deref(a.WorkdaysPerMonth), a.Template, busy, absent))
+		var pauses []string
+		for _, p := range a.Pauses {
+			pauses = append(pauses, fmt.Sprintf("%d/%v", p.Duration, deref(p.Cause.SafeID())))
+		}
+
+		got = append(got, fmt.Sprintf("%d %v %v %v pauses %v busy %v absent %v", a.ID, deref(a.WorkdayHours), deref(a.WorkdaysPerMonth), a.Template, pauses, busy, absent))
 	}
 
 	want := []string{
-		"1 7.5 20 [{480 960}] busy [11-10 07:00 11-15 20:00] absent []",
-		"2 <nil> <nil> [] busy [] absent [11-11]",
+		"1 7.5 20 [{480 960}] pauses [15/<nil> 60/1 10/<nil>] busy [11-10 07:00 11-15 20:00] absent []",
+		"2 <nil> <nil> [] pauses [30/<nil>] busy [] absent [11-11]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("agents\n got %q\nwant %q", got, want)

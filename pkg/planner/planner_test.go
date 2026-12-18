@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -98,13 +99,48 @@ func TestRandom(t *testing.T) {
 			t.Fatalf("seed %d: %v", seed, errs)
 		}
 
-		if !slices.Equal(a, b) {
+		if !reflect.DeepEqual(a, b) {
 			t.Fatalf("seed %d: two runs differ", seed)
 		}
 
 		if _, err := planner.Plan(done, p); !errors.Is(err, context.Canceled) {
 			t.Fatalf("seed %d: cut short: %v", seed, err)
 		}
+	}
+}
+
+// TestPauses: two agents on 08:00-17:00 take their hour off where one of them is spare, at 13:00 and at 15:00, not
+// both at 13:00.
+func TestPauses(t *testing.T) {
+	p := &planner.Problem{
+		Zone: time.UTC, First: time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), Days: 1, Demand: make([]int, 96),
+		Windows: make([]planner.Window, 1), ShortWeight: 3,
+	}
+	for s := 32; s < 68; s++ {
+		p.Demand[s] = 2
+		if s/4 == 13 || s/4 == 15 {
+			p.Demand[s] = 1
+		}
+	}
+
+	for range 2 {
+		p.Agents = append(p.Agents, planner.Agent{Quota: 1, Template: []planner.Interval{{Start: 480, End: 1020}}, Pauses: []int{60}})
+	}
+
+	shifts, err := planner.Plan(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got []int
+	for _, s := range shifts {
+		got = append(got, s.Pauses...)
+	}
+
+	slices.Sort(got)
+
+	if want := []int{13 * 4, 15 * 4}; len(shifts) != 2 || !slices.Equal(got, want) {
+		t.Errorf("%d shifts, pauses at %v, want slots %v", len(shifts), got, want)
 	}
 }
 
@@ -142,7 +178,7 @@ func load(tb testing.TB, name string) *planner.Problem {
 }
 
 // random is a team of up to eight agents over up to a month around a clock change or not, with templates up to a day
-// long, flexible shifts, absences, busy spans and the weekly rest on or off.
+// long, flexible shifts, absences, busy spans, pause templates and the weekly rest on or off.
 func random(seed uint64) *planner.Problem {
 	rng := rand.New(rand.NewPCG(seed, 121))
 	zone := []string{"Europe/Kyiv", "UTC", "America/New_York", "America/Santiago"}[rng.IntN(4)]
@@ -170,7 +206,10 @@ func random(seed uint64) *planner.Problem {
 	}
 
 	for range 1 + rng.IntN(8) {
-		ag := planner.Agent{Quota: rng.IntN(days + 2), Minutes: []int{0, 240, 360, 480, 720}[rng.IntN(5)]}
+		ag := planner.Agent{
+			Quota: rng.IntN(days + 2), Minutes: []int{0, 240, 360, 480, 720}[rng.IntN(5)],
+			Pauses: [][]int{nil, {15}, {15, 60, 15}, {10, 30}}[rng.IntN(4)],
+		}
 		if rng.IntN(2) == 0 {
 			for range 1 + rng.IntN(3) {
 				start := 60 * rng.IntN(24)
@@ -327,6 +366,8 @@ func validate(p *planner.Problem, shifts []planner.Shift) []error {
 			errs = append(errs, fmt.Errorf("blocked day: %+v", s))
 		}
 
+		errs = append(errs, pauseErrs(p.Agents[s.Agent].Pauses, s)...)
+
 		mine[s.Agent] = append(mine[s.Agent], s)
 	}
 
@@ -359,6 +400,40 @@ func validate(p *planner.Problem, shifts []planner.Shift) []error {
 				errs = append(errs, fmt.Errorf("agent %d: no weekly rest in %+v", a, w))
 			}
 		}
+	}
+
+	return errs
+}
+
+// pauseErrs lists the pause rules shift s breaks, in minutes from slot 0: each pause starts on a slot, inside the
+// shift less an hour at each end, two hours after the one before; a pause of the template is left out only if it
+// does not fit after the ones before, each placed as early as it may.
+func pauseErrs(minutes []int, s planner.Shift) []error {
+	if len(s.Pauses) > len(minutes) {
+		return []error{fmt.Errorf("more pauses than the template %v: %+v", minutes, s)}
+	}
+
+	var errs []error
+
+	from, to := (s.From+4)*15, (s.To-4)*15
+
+	end := from - 120
+	for i, at := range s.Pauses {
+		if at*15 < end+120 || at*15+minutes[i] > to {
+			errs = append(errs, fmt.Errorf("pause %d of %v breaks the rules: %+v", i, minutes, s))
+		}
+
+		end = at*15 + minutes[i]
+	}
+
+	at := from
+	for _, m := range minutes[:min(len(s.Pauses)+1, len(minutes))] {
+		at = (at + 14) / 15 * 15
+		at += m + 120
+	}
+
+	if len(s.Pauses) < len(minutes) && at-120 <= to {
+		errs = append(errs, fmt.Errorf("a pause of %v left out that fits: %+v", minutes, s))
 	}
 
 	return errs
