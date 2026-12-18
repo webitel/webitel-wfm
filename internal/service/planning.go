@@ -83,11 +83,17 @@ func (p *Planning) Run(ctx context.Context, job *model.Job) error {
 
 	shifts := make([]*model.Shift, 0, len(placed))
 	for _, s := range placed {
-		shifts = append(shifts, &model.Shift{
-			AgentID: in.Agents[s.Agent].ID,
-			Start:   from.Add(time.Duration(s.From) * slot),
-			End:     from.Add(time.Duration(s.To) * slot),
-		})
+		agent := in.Agents[s.Agent]
+		shift := &model.Shift{AgentID: agent.ID, Start: from.Add(time.Duration(s.From) * slot), End: from.Add(time.Duration(s.To) * slot)}
+
+		for i, at := range s.Pauses {
+			start := from.Add(time.Duration(at) * slot)
+			shift.Pauses = append(shift.Pauses, &model.ShiftPause{
+				Start: start, End: start.Add(time.Duration(agent.Pauses[i].Duration) * time.Minute), Cause: agent.Pauses[i].Cause,
+			})
+		}
+
+		shifts = append(shifts, shift)
 	}
 
 	return p.storage.WritePlanning(ctx, p.owner, job, user, shifts)
@@ -167,6 +173,10 @@ func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculat
 
 		if !ok {
 			return nil, errors.Wrap(ErrPlanningConditions, errors.WithValue("agent_id", a.ID))
+		}
+
+		for _, c := range a.Pauses {
+			ag.Pauses = append(ag.Pauses, int(c.Duration))
 		}
 
 		for _, date := range a.Absences {
