@@ -41,3 +41,6 @@ leader_election:
 
 # How long a background job may run; its lease is a minute longer.
 job_timeout: "5m"
+
+# The least rest without a break planning leaves an agent each calendar week; 24h under martial law.
+weekly_rest: "42h"

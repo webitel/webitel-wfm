@@ -11,7 +11,7 @@ CREATE TABLE directory.wbt_user (
 );
 
 CREATE TABLE call_center.cc_agent (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, user_id BIGINT NOT NULL, UNIQUE (domain_id, id));
-CREATE TABLE call_center.cc_team (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, UNIQUE (domain_id, id));
+CREATE TABLE call_center.cc_team (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, forecast_calculation_id BIGINT, UNIQUE (domain_id, id));
 CREATE TABLE call_center.cc_skill (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, UNIQUE (domain_id, id));
 CREATE TABLE call_center.cc_pause_cause (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, UNIQUE (domain_id, id));
 

@@ -27,6 +27,8 @@ type Config struct {
 
 	LeaderElection LeaderElection `mapstructure:"leader_election"`
 	JobTimeout     time.Duration  `mapstructure:"job_timeout"`
+	// WeeklyRest is the least rest without a break that planning leaves an agent in each calendar week; 0 = none.
+	WeeklyRest time.Duration `mapstructure:"weekly_rest"`
 }
 
 type Service struct {
@@ -131,6 +133,7 @@ func registerServiceFlags(fs *pflag.FlagSet) {
 	fs.Duration("leader_election.error_cooldown", 5*time.Second, "pause after a failed consul call or leader term")
 	fs.Duration("leader_election.monitor_interval", 5*time.Second, "how often the leader checks that it still holds the key")
 	fs.Duration("job_timeout", 5*time.Minute, "how long a background job may run; its lease is a minute longer")
+	fs.Duration("weekly_rest", 42*time.Hour, "the least rest without a break planning leaves an agent each calendar week; 0 = none")
 }
 
 func (c *Config) validate() error {
@@ -175,6 +178,11 @@ func (c *Config) validate() error {
 
 	if c.JobTimeout <= 0 {
 		return errors.New("config: job_timeout must be positive")
+	}
+
+	// Planning counts time in 15-minute slots, and a longer rest leaves no working day in a week.
+	if c.WeeklyRest < 0 || c.WeeklyRest > 6*24*time.Hour || c.WeeklyRest%(15*time.Minute) != 0 {
+		return errors.New("config: weekly_rest must be within 0..144h, in steps of 15m")
 	}
 
 	// Postgres takes statement_timeout in whole milliseconds, and 0 means none.

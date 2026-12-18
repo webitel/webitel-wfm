@@ -216,7 +216,7 @@ func (e *JobExecutor) execute(ctx context.Context, job *model.Job, tick func()) 
 		}
 
 		ferr := e.jobs.Fail(ctx, e.owner, job.ID, code, err.Error())
-		log.Error("job failed", "duration", time.Since(start), "code", code, "err", err, "fail_err", ferr)
+		log.Error("job failed", "duration", time.Since(start), "code", code, "err", errors.Details(err), "violations", model.ViolationsOf(err), "fail_err", ferr)
 	}
 }
 
