@@ -28,7 +28,10 @@ func TestPlanningProblem(t *testing.T) {
 		Calendar: &model.ScheduleCalendar{TimeZone: "Europe/Kyiv"},
 		Holidays: []time.Time{date(16)},
 		Agents: []*model.PlanningAgent{
-			{ID: 10, WorkdayHours: new(8.0), WorkdaysPerMonth: new(int32(22)), Absences: []time.Time{date(14)}},
+			{
+				ID: 10, WorkdayHours: new(8.0), WorkdaysPerMonth: new(int32(22)), Absences: []time.Time{date(14)},
+				Pauses: []model.PauseTemplateCause{{Duration: 15}, {Duration: 60}},
+			},
 			{
 				ID: 20, Template: []model.ShiftTemplateTime{{Start: 960, End: 1440}},
 				Busy: []model.BusyShift{
@@ -70,8 +73,9 @@ func TestPlanningProblem(t *testing.T) {
 	}
 
 	a, b := p.Agents[0], p.Agents[1]
-	if a.Minutes != 480 || a.Quota != 3 || a.Template != nil || !slices.Equal(a.Blocked, []bool{false, true, false, false}) || a.Busy != nil {
-		t.Errorf("agent 10: %+v, want 480 minutes, 22 of 30 days for 4 days, absent on the 14th", a)
+	if a.Minutes != 480 || a.Quota != 3 || a.Template != nil || !slices.Equal(a.Blocked, []bool{false, true, false, false}) || a.Busy != nil ||
+		!slices.Equal(a.Pauses, []int{15, 60}) {
+		t.Errorf("agent 10: %+v, want 480 minutes, 22 of 30 days for 4 days, absent on the 14th, pauses of 15 and 60", a)
 	}
 
 	if b.Minutes != 0 || b.Quota != 1 || !slices.Equal(b.Template, []planner.Interval{{Start: 960, End: 0}}) ||
