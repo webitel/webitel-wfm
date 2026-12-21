@@ -90,8 +90,8 @@ func (p *Planning) PlanningInput(ctx context.Context, domainID, scheduleID int64
 	return &in, nil
 }
 
-// WritePlanning replaces the schedule's shifts with the planner's and completes the job in one transaction, so
-// nothing is written unless the job still runs under owner: a canceled job or a lost lease rolls it all back.
+// WritePlanning replaces the schedule's shifts with the planner's and completes the job in one transaction. It locks
+// the job first: a job canceled or no longer owner's writes nothing, and a cancel meanwhile waits and finds it done.
 func (p *Planning) WritePlanning(ctx context.Context, owner string, job *model.Job, user *model.SignedInUser, shifts []*model.Shift) error {
 	if err := model.ValidateShifts(shifts); err != nil {
 		return err
@@ -103,6 +103,11 @@ func (p *Planning) WritePlanning(ctx context.Context, owner string, job *model.J
 	}
 
 	return p.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+		jobs := NewJob(tx)
+		if err := jobs.Lock(ctx, owner, job.ID); err != nil {
+			return err
+		}
+
 		if err := tx.Lock(ctx, agents...); err != nil {
 			return err
 		}
@@ -142,7 +147,7 @@ func (p *Planning) WritePlanning(ctx context.Context, owner string, job *model.J
 			return err
 		}
 
-		return NewJob(tx).Complete(ctx, owner, job.ID, result)
+		return jobs.Complete(ctx, owner, job.ID, result)
 	})
 }
 

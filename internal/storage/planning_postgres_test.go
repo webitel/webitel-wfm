@@ -13,6 +13,7 @@ import (
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
+	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
 	"github.com/webitel/webitel-wfm/internal/model"
 )
 
@@ -171,6 +172,70 @@ func TestWritePlanningOnPostgres(t *testing.T) {
 
 	if got := scheduleShifts(t, conn); !slices.Equal(got, planned) || scheduleVer(t, conn) != 2 {
 		t.Fatalf("a canceled job wrote: %v, ver %d", got, scheduleVer(t, conn))
+	}
+}
+
+// A cancel that comes once the write has begun waits for it and finds the job done.
+func TestCancelDuringWritePlanningOnPostgres(t *testing.T) {
+	db, conn := newPostgres(t, planningSeed)
+	ctx := context.Background()
+	p, jobs := NewPlanning(db), NewJob(db)
+	user := &model.SignedInUser{ID: 1, DomainID: 1}
+	shifts := []*model.Shift{shiftAt(t, 2, "2026-11-12 09:00+02", "2026-11-12 17:00+02")}
+
+	enqueue(t, jobs, planningJob(1, 1))
+	job := claim(t, jobs, "a", time.Minute)
+
+	locked, release, held := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+
+	go func() {
+		held <- db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
+			err := tx.Lock(ctx, dbsql.OperatorLock(2))
+
+			close(locked)
+
+			if err != nil {
+				return err
+			}
+
+			<-release
+
+			return nil
+		})
+	}()
+
+	<-locked
+
+	written, canceled := make(chan error, 1), make(chan error, 1)
+
+	go func() { written <- p.WritePlanning(ctx, "a", job, user, shifts) }()
+
+	if !waitForLockWait(t, ctx, db, 1) {
+		t.Error("the write does not wait for the agent")
+	}
+
+	go func() { canceled <- jobs.CancelOfSchedule(ctx, 1, 1, model.JobKindPlanning) }()
+
+	if !waitForLockWait(t, ctx, db, 2) {
+		t.Error("the cancel does not wait for the write")
+	}
+
+	close(release)
+
+	if err := <-held; err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-written; err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	if err := <-canceled; !errors.Is(err, ErrJobFinished) {
+		t.Errorf("cancel: %v, want %v", err, ErrJobFinished)
+	}
+
+	if state := jobByID(t, conn, job.ID).State; state != model.JobStateDone {
+		t.Errorf("job %s, want done", state)
 	}
 }
 

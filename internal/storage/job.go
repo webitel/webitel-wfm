@@ -75,6 +75,8 @@ RETURNING id`
 
 const heldJobSQL = `SELECT EXISTS (SELECT 1 FROM wfm.job WHERE id = $1 AND state = 'running' AND locked_by = $2)`
 
+const lockJobSQL = `SELECT id FROM wfm.job WHERE id = $1 AND state = 'running' AND locked_by = $2 FOR UPDATE`
+
 const lastScheduleJobSQL = `
 SELECT ` + jobColumns + `
 FROM wfm.job
@@ -133,6 +135,11 @@ func (j *Job) Complete(ctx context.Context, owner string, id int64, result json.
 // Fail records code, the id of the error, for the front and reason for people.
 func (j *Job) Fail(ctx context.Context, owner string, id int64, code, reason string) error {
 	return j.finish(ctx, failJobSQL, id, owner, code, reason)
+}
+
+// Lock holds the row of a job owner runs till the transaction ends, so a cancel waits for the work done under it.
+func (j *Job) Lock(ctx context.Context, owner string, id int64) error {
+	return j.finish(ctx, lockJobSQL, id, owner)
 }
 
 // Held tells whether owner still runs the job: a canceled job or a lost lease is no longer its.
