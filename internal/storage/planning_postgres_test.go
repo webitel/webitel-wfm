@@ -18,7 +18,8 @@ import (
 )
 
 // Agent 1 works 7.5 hours on a 08:00-16:00 template, pauses by its working condition's template and has a manual
-// shift on the 20th in schedule 1; agent 2 has a pause template of their own. The team plans by forecast calculation 7.
+// shift on the 20th in schedule 1; agent 2 has a pause template of their own and is absent on the two days after the
+// period. The team plans by forecast calculation 7.
 const planningSeed = planSeed + `
 INSERT INTO wfm.shift_template (id, domain_id, created_by, updated_by, name, times)
 VALUES (1, 1, 1, 1, 'day', '[{"start": 480, "end": 960}]');
@@ -29,10 +30,13 @@ INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VAL
 INSERT INTO wfm.pause_template_cause (domain_id, pause_template_id, pause_cause_id, duration) VALUES (1, 1, NULL, 0), (1, 1, NULL, 15), (1, 1, 1, 60), (1, 1, NULL, 10), (1, 2, NULL, 30);
 UPDATE wfm.agent_working_conditions SET pause_template_id = 2 WHERE agent_id = 2;
 UPDATE call_center.cc_team SET forecast_calculation_id = 7 WHERE id = 1;
+INSERT INTO wfm.agent_absence (domain_id, created_by, updated_by, absent_at, agent_id, absence_type_id)
+VALUES (1, 1, 1, '2026-12-01', 2, 1), (1, 1, 1, '2026-12-02', 2, 1);
 INSERT INTO wfm.agent_working_schedule (domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at)
 VALUES (1, 1, 1, '2026-11-20', '2026-11-20 09:00+02', '2026-11-20 17:00+02');`
 
-// The deactivated agent 5 is left out; agent 1 is busy with the active schedule's shifts only, agent 2 is absent.
+// The deactivated agent 5 is left out; agent 1 is busy with the active schedule's shifts only, agent 2 is absent in the
+// period and on the day after it, which a last night runs into.
 func TestPlanningInputOnPostgres(t *testing.T) {
 	db, _ := newPostgres(t, planningSeed)
 
@@ -67,7 +71,7 @@ func TestPlanningInputOnPostgres(t *testing.T) {
 
 	want := []string{
 		"1 7.5 20 [{480 960}] pauses [15/<nil> 60/1 10/<nil>] busy [11-10 07:00 11-15 20:00] absent []",
-		"2 <nil> <nil> [] pauses [30/<nil>] busy [] absent [11-11]",
+		"2 <nil> <nil> [] pauses [30/<nil>] busy [] absent [11-11 12-01]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("agents\n got %q\nwant %q", got, want)

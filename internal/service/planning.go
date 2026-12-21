@@ -30,11 +30,12 @@ type Planning struct {
 	storage    storage.PlanningManager
 	forecast   ForecastCalculationManager
 	owner      string
+	dailyRest  time.Duration
 	weeklyRest time.Duration
 }
 
 func NewPlanning(storage storage.PlanningManager, forecast ForecastCalculationManager, cfg *config.Config) *Planning {
-	return &Planning{storage: storage, forecast: forecast, owner: cfg.Service.NodeID, weeklyRest: cfg.WeeklyRest}
+	return &Planning{storage: storage, forecast: forecast, owner: cfg.Service.NodeID, dailyRest: cfg.DailyRest, weeklyRest: cfg.WeeklyRest}
 }
 
 func (*Planning) Kind() model.JobKind { return model.JobKindPlanning }
@@ -67,7 +68,7 @@ func (p *Planning) Run(ctx context.Context, job *model.Job) error {
 		return err
 	}
 
-	problem, err := planningProblem(in, forecast, zone, p.weeklyRest)
+	problem, err := planningProblem(in, forecast, zone, p.dailyRest, p.weeklyRest)
 	if err != nil {
 		return err
 	}
@@ -100,8 +101,8 @@ func (p *Planning) Run(ctx context.Context, job *model.Job) error {
 }
 
 // planningProblem is the schedule as the planner takes it: the forecast hour by hour, the calendar's hours by day and
-// each agent's conditions, with absences and dates of other active schedules blocked.
-func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculationResult, zone *time.Location, weeklyRest time.Duration) (*planner.Problem, error) {
+// each agent's conditions, with absences and dates of other active schedules blocked up to the day after the period.
+func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculationResult, zone *time.Location, dailyRest, weeklyRest time.Duration) (*planner.Problem, error) {
 	days := int(in.End.Sub(in.Start)/(24*time.Hour)) + 1
 	from := midnight(in.Start, 0, zone)
 	slots := int(midnight(in.Start, days, zone).Sub(from) / slot)
@@ -112,7 +113,7 @@ func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculat
 
 	p := &planner.Problem{
 		Zone: zone, First: in.Start, Days: days, Demand: make([]int, slots), Windows: make([]planner.Window, days),
-		ShortWeight: planningShortWeight, WeeklyRest: int(weeklyRest / time.Minute),
+		ShortWeight: planningShortWeight, DailyRest: int(dailyRest / time.Minute), WeeklyRest: int(weeklyRest / time.Minute),
 	}
 
 	for _, f := range forecast {
@@ -148,7 +149,7 @@ func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculat
 	}
 
 	for _, a := range in.Agents {
-		ag := planner.Agent{Blocked: make([]bool, days)}
+		ag := planner.Agent{Blocked: make([]bool, days+1)}
 		quota := 0.0
 
 		for d := range days {
@@ -180,13 +181,13 @@ func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculat
 		}
 
 		for _, date := range a.Absences {
-			if d := dayOf(date); d >= 0 && d < days {
+			if d := dayOf(date); d >= 0 && d <= days {
 				ag.Blocked[d] = true
 			}
 		}
 
 		for _, b := range a.Busy {
-			if d := dayOf(b.Date.Time); d >= 0 && d < days {
+			if d := dayOf(b.Date.Time); d >= 0 && d <= days {
 				ag.Blocked[d] = true
 			}
 

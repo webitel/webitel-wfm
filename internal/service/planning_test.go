@@ -14,6 +14,7 @@ import (
 )
 
 // Friday the 13th to Monday the 16th, a holiday: only Friday has hours, from the first range's start to the last's end.
+// Agent 10 is absent on the 14th and on the day after the period, which blocks a last night; the 18th is beyond it.
 func TestPlanningProblem(t *testing.T) {
 	kyiv, err := time.LoadLocation("Europe/Kyiv")
 	if err != nil {
@@ -29,7 +30,7 @@ func TestPlanningProblem(t *testing.T) {
 		Holidays: []time.Time{date(16)},
 		Agents: []*model.PlanningAgent{
 			{
-				ID: 10, WorkdayHours: new(8.0), WorkdaysPerMonth: new(int32(22)), Absences: []time.Time{date(14)},
+				ID: 10, WorkdayHours: new(8.0), WorkdaysPerMonth: new(int32(22)), Absences: []time.Time{date(14), date(17), date(18)},
 				Pauses: []model.PauseTemplateCause{{Duration: 15}, {Duration: 60}},
 			},
 			{
@@ -47,13 +48,13 @@ func TestPlanningProblem(t *testing.T) {
 
 	agents := int32(5)
 
-	p, err := planningProblem(in, []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamptz{Time: local(13, 10), Valid: true}, Agents: &agents}}, kyiv, 42*time.Hour)
+	p, err := planningProblem(in, []*model.ForecastCalculationResult{{Timestamp: pgtype.Timestamptz{Time: local(13, 10), Valid: true}, Agents: &agents}}, kyiv, 12*time.Hour, 42*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if p.Days != 4 || len(p.Demand) != 4*96 || p.WeeklyRest != 2520 || p.ShortWeight != 3 {
-		t.Errorf("problem: %d days, %d slots, weekly rest %d, weight %d", p.Days, len(p.Demand), p.WeeklyRest, p.ShortWeight)
+	if p.Days != 4 || len(p.Demand) != 4*96 || p.DailyRest != 720 || p.WeeklyRest != 2520 || p.ShortWeight != 3 {
+		t.Errorf("problem: %d days, %d slots, daily rest %d, weekly rest %d, weight %d", p.Days, len(p.Demand), p.DailyRest, p.WeeklyRest, p.ShortWeight)
 	}
 
 	var demand []int
@@ -73,18 +74,18 @@ func TestPlanningProblem(t *testing.T) {
 	}
 
 	a, b := p.Agents[0], p.Agents[1]
-	if a.Minutes != 480 || a.Quota != 3 || a.Template != nil || !slices.Equal(a.Blocked, []bool{false, true, false, false}) || a.Busy != nil ||
+	if a.Minutes != 480 || a.Quota != 3 || a.Template != nil || !slices.Equal(a.Blocked, []bool{false, true, false, false, true}) || a.Busy != nil ||
 		!slices.Equal(a.Pauses, []int{15, 60}) {
-		t.Errorf("agent 10: %+v, want 480 minutes, 22 of 30 days for 4 days, absent on the 14th, pauses of 15 and 60", a)
+		t.Errorf("agent 10: %+v, want 480 minutes, 22 of 30 days for 4 days, absent on the 14th and 17th, pauses of 15 and 60", a)
 	}
 
 	if b.Minutes != 0 || b.Quota != 1 || !slices.Equal(b.Template, []planner.Interval{{Start: 960, End: 0}}) ||
-		!slices.Equal(b.Blocked, []bool{false, false, true, false}) || !slices.Equal(b.Busy, []planner.Span{{From: -8, To: 24}, {From: 228, To: 260}}) {
+		!slices.Equal(b.Blocked, []bool{false, false, true, false, false}) || !slices.Equal(b.Busy, []planner.Span{{From: -8, To: 24}, {From: 228, To: 260}}) {
 		t.Errorf("agent 20: %+v, want the working Friday, a template to midnight and the 15th taken", b)
 	}
 
 	in.Agents[0].WorkdayHours = new(7.33)
-	if _, err := planningProblem(in, nil, kyiv, 0); !errors.Is(err, ErrPlanningConditions) {
+	if _, err := planningProblem(in, nil, kyiv, 0, 0); !errors.Is(err, ErrPlanningConditions) {
 		t.Errorf("a workday off the steps: %v, want %v", err, ErrPlanningConditions)
 	}
 }

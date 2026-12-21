@@ -32,7 +32,8 @@ FROM wfm.working_schedule ws
 WHERE ws.domain_id = $1
   AND ws.id = $2`
 
-// Shifts of other active schedules from a week around the period: the rest after them and the weekly rest reach in.
+// Absences up to the day after the period, which a night shift of its last day runs into; shifts of other active
+// schedules from a week around it, as the rest after them and the weekly rest reach in.
 const planningAgentsSQL = `
 SELECT wsa.agent_id                AS id,
        wc.workday_hours,
@@ -49,7 +50,7 @@ SELECT wsa.agent_id                AS id,
              FROM wfm.agent_absence a
              WHERE a.domain_id = $1
                AND a.agent_id = wsa.agent_id
-               AND a.absent_at BETWEEN $3 AND $4
+               AND a.absent_at BETWEEN $3 AND $4::date + 1
              ORDER BY a.absent_at) AS absences,
        coalesce((SELECT jsonb_agg(jsonb_build_object('date', aws.schedule_at, 'start', aws.start_at, 'end', aws.end_at) ORDER BY aws.start_at)
                  FROM wfm.agent_working_schedule aws
