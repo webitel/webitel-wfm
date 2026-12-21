@@ -63,6 +63,8 @@ func TestValidate(t *testing.T) {
 		"no monitor":         func(c *Config) { c.LeaderElection.MonitorInterval = 0 },
 		"no job timeout":     func(c *Config) { c.JobTimeout = 0 },
 		"forecast under 1s":  func(c *Config) { c.Forecast.Timeout = 999 * time.Millisecond },
+		"weekly rest of 7d":  func(c *Config) { c.WeeklyRest = 7 * 24 * time.Hour },
+		"weekly rest of 10m": func(c *Config) { c.WeeklyRest = 10 * time.Minute },
 	} {
 		cfg := valid()
 		cfg.Postgres.DSN = "dsn"
