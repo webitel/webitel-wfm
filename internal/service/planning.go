@@ -176,7 +176,9 @@ func planningProblem(in *model.PlanningInput, forecast []*model.ForecastCalculat
 		}
 
 		for _, c := range a.Pauses {
-			ag.Pauses = append(ag.Pauses, int(c.Duration))
+			if c.Duration > 0 { // the contract lets a pause of no minutes through, and it takes no one off
+				ag.Pauses = append(ag.Pauses, int(c.Duration))
+			}
 		}
 
 		for _, date := range a.Absences {
