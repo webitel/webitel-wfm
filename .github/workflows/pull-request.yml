@@ -54,7 +54,7 @@ jobs:
       binary-name: webitel-wfm
       ldflags: >
         -s -w
-        -X github.com/webitel/webitel-wfm/cmd.version=${{ needs.prepare.outputs.version }}-${{ github.run_number }}
+        -X github.com/webitel/webitel-wfm/cmd.version=${{ needs.prepare.outputs.full-version }}
         -X github.com/webitel/webitel-wfm/cmd.commit=${{ needs.prepare.outputs.commit }}
         -X github.com/webitel/webitel-wfm/cmd.branch=${{ needs.prepare.outputs.branch }}
         
