@@ -2,6 +2,8 @@ package handler
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 	"github.com/webitel/webitel-go-kit/pkg/etag"
@@ -73,7 +75,26 @@ func (w *WorkingSchedule) ReadWorkingScheduleForecast(ctx context.Context, req *
 		return nil, err
 	}
 
-	return &pb.ReadWorkingScheduleForecastResponse{Items: marshalForecastHoursProto(items)}, nil
+	hours := marshalForecastHoursProto(items)
+
+	return &pb.ReadWorkingScheduleForecastResponse{Hours: hours, Days: forecastDays(hours)}, nil
+}
+
+// forecastDays keeps for each day the most agents an hour of it needs; the procedure returns hours in any order.
+func forecastDays(hours []*pb.ForecastHour) []*pb.ForecastDay {
+	days := make(map[int64]int32, len(hours))
+	for _, h := range hours {
+		if agents, ok := days[h.GetDate()]; !ok || h.GetAgents() > agents {
+			days[h.GetDate()] = h.GetAgents()
+		}
+	}
+
+	out := make([]*pb.ForecastDay, 0, len(days))
+	for _, date := range slices.Sorted(maps.Keys(days)) {
+		out = append(out, &pb.ForecastDay{Date: date, Agents: days[date]})
+	}
+
+	return out
 }
 
 func (w *WorkingSchedule) ReadWorkingSchedulePlanned(ctx context.Context, req *pb.ReadWorkingSchedulePlannedRequest) (*pb.ReadWorkingSchedulePlannedResponse, error) {

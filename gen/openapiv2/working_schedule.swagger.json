@@ -352,7 +352,7 @@
     },
     "/wfm/lookups/working_schedules/{id}/forecast": {
       "get": {
-        "summary": "How many agents each hour of a period needs, from the forecast procedure of the team. The\nprocedure runs on every call and nothing is stored, so edits of the schedule do not change\nthe result. A team without a forecast calculation gets no hours.",
+        "summary": "How many agents each hour of a period needs, from the forecast procedure of the team, and\nper day the most any of its hours needs. The procedure runs on every call and nothing is\nstored, so edits of the schedule do not change the result. A team without a forecast\ncalculation gets no hours and no days.",
         "operationId": "WorkingScheduleService_ReadWorkingScheduleForecast",
         "responses": {
           "200": {
@@ -781,6 +781,21 @@
         }
       }
     },
+    "wfmForecastDay": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "int64",
+          "description": "The day in the zone of the schedule's calendar, a date as in DateRange: 00:00 UTC of the\nday, epoch milliseconds."
+        },
+        "agents": {
+          "type": "integer",
+          "format": "int32",
+          "description": "The most agents an hour of the day needs."
+        }
+      }
+    },
     "wfmForecastHour": {
       "type": "object",
       "properties": {
@@ -891,12 +906,20 @@
     "wfmReadWorkingScheduleForecastResponse": {
       "type": "object",
       "properties": {
-        "items": {
+        "hours": {
           "type": "array",
           "items": {
             "type": "object",
             "$ref": "#/definitions/wfmForecastHour"
           }
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/wfmForecastDay"
+          },
+          "description": "One number per day, for Week and Month."
         }
       }
     },

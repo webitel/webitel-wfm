@@ -42,9 +42,10 @@ type WorkingScheduleServiceClient interface {
 	// of the team the user has access to; agents who join the team later are added by hand.
 	CreateWorkingSchedule(ctx context.Context, in *CreateWorkingScheduleRequest, opts ...grpc.CallOption) (*CreateWorkingScheduleResponse, error)
 	ReadWorkingSchedule(ctx context.Context, in *ReadWorkingScheduleRequest, opts ...grpc.CallOption) (*ReadWorkingScheduleResponse, error)
-	// How many agents each hour of a period needs, from the forecast procedure of the team. The
-	// procedure runs on every call and nothing is stored, so edits of the schedule do not change
-	// the result. A team without a forecast calculation gets no hours.
+	// How many agents each hour of a period needs, from the forecast procedure of the team, and
+	// per day the most any of its hours needs. The procedure runs on every call and nothing is
+	// stored, so edits of the schedule do not change the result. A team without a forecast
+	// calculation gets no hours and no days.
 	ReadWorkingScheduleForecast(ctx context.Context, in *ReadWorkingScheduleForecastRequest, opts ...grpc.CallOption) (*ReadWorkingScheduleForecastResponse, error)
 	// How many agents are on a shift and not on a pause, per 15 minutes and per day. It reads
 	// only the schedule, so every edit of it changes the result.
@@ -249,9 +250,10 @@ type WorkingScheduleServiceServer interface {
 	// of the team the user has access to; agents who join the team later are added by hand.
 	CreateWorkingSchedule(context.Context, *CreateWorkingScheduleRequest) (*CreateWorkingScheduleResponse, error)
 	ReadWorkingSchedule(context.Context, *ReadWorkingScheduleRequest) (*ReadWorkingScheduleResponse, error)
-	// How many agents each hour of a period needs, from the forecast procedure of the team. The
-	// procedure runs on every call and nothing is stored, so edits of the schedule do not change
-	// the result. A team without a forecast calculation gets no hours.
+	// How many agents each hour of a period needs, from the forecast procedure of the team, and
+	// per day the most any of its hours needs. The procedure runs on every call and nothing is
+	// stored, so edits of the schedule do not change the result. A team without a forecast
+	// calculation gets no hours and no days.
 	ReadWorkingScheduleForecast(context.Context, *ReadWorkingScheduleForecastRequest) (*ReadWorkingScheduleForecastResponse, error)
 	// How many agents are on a shift and not on a pause, per 15 minutes and per day. It reads
 	// only the schedule, so every edit of it changes the result.
