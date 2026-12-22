@@ -93,10 +93,6 @@ func (p *Planning) PlanningInput(ctx context.Context, domainID, scheduleID int64
 // WritePlanning replaces the schedule's shifts with the planner's and completes the job in one transaction. It locks
 // the job first: a job canceled or no longer owner's writes nothing, and a cancel meanwhile waits and finds it done.
 func (p *Planning) WritePlanning(ctx context.Context, owner string, job *model.Job, user *model.SignedInUser, shifts []*model.Shift) error {
-	if err := model.ValidateShifts(shifts); err != nil {
-		return err
-	}
-
 	agents := make([]dbsql.LockKey, 0, len(shifts))
 	for _, shift := range shifts {
 		agents = append(agents, dbsql.OperatorLock(shift.AgentID))
@@ -114,6 +110,10 @@ func (p *Planning) WritePlanning(ctx context.Context, owner string, job *model.J
 
 		schedule, err := readSchedule(ctx, tx, user.DomainID, *job.WorkingScheduleID, lockNoKeyUpdate)
 		if err != nil {
+			return err
+		}
+
+		if err := model.ValidateShifts(shifts, schedule.zone); err != nil {
 			return err
 		}
 
