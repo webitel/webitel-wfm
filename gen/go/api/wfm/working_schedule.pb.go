@@ -374,8 +374,10 @@ func (x *ReadWorkingScheduleForecastRequest) GetDate() *DateRange {
 }
 
 type ReadWorkingScheduleForecastResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*ForecastHour        `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Hours []*ForecastHour        `protobuf:"bytes,2,rep,name=hours,proto3" json:"hours,omitempty"`
+	// One number per day, for Week and Month.
+	Days          []*ForecastDay `protobuf:"bytes,3,rep,name=days,proto3" json:"days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -410,9 +412,16 @@ func (*ReadWorkingScheduleForecastResponse) Descriptor() ([]byte, []int) {
 	return file_working_schedule_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *ReadWorkingScheduleForecastResponse) GetItems() []*ForecastHour {
+func (x *ReadWorkingScheduleForecastResponse) GetHours() []*ForecastHour {
 	if x != nil {
-		return x.Items
+		return x.Hours
+	}
+	return nil
+}
+
+func (x *ReadWorkingScheduleForecastResponse) GetDays() []*ForecastDay {
+	if x != nil {
+		return x.Days
 	}
 	return nil
 }
@@ -481,6 +490,61 @@ func (x *ForecastHour) GetAgents() int32 {
 	return 0
 }
 
+type ForecastDay struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The day in the zone of the schedule's calendar, a date as in DateRange: 00:00 UTC of the
+	// day, epoch milliseconds.
+	Date int64 `protobuf:"varint,1,opt,name=date,proto3" json:"date,omitempty"`
+	// The most agents an hour of the day needs.
+	Agents        int32 `protobuf:"varint,2,opt,name=agents,proto3" json:"agents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForecastDay) Reset() {
+	*x = ForecastDay{}
+	mi := &file_working_schedule_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForecastDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForecastDay) ProtoMessage() {}
+
+func (x *ForecastDay) ProtoReflect() protoreflect.Message {
+	mi := &file_working_schedule_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForecastDay.ProtoReflect.Descriptor instead.
+func (*ForecastDay) Descriptor() ([]byte, []int) {
+	return file_working_schedule_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ForecastDay) GetDate() int64 {
+	if x != nil {
+		return x.Date
+	}
+	return 0
+}
+
+func (x *ForecastDay) GetAgents() int32 {
+	if x != nil {
+		return x.Agents
+	}
+	return 0
+}
+
 type ReadWorkingSchedulePlannedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -491,7 +555,7 @@ type ReadWorkingSchedulePlannedRequest struct {
 
 func (x *ReadWorkingSchedulePlannedRequest) Reset() {
 	*x = ReadWorkingSchedulePlannedRequest{}
-	mi := &file_working_schedule_proto_msgTypes[7]
+	mi := &file_working_schedule_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -503,7 +567,7 @@ func (x *ReadWorkingSchedulePlannedRequest) String() string {
 func (*ReadWorkingSchedulePlannedRequest) ProtoMessage() {}
 
 func (x *ReadWorkingSchedulePlannedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[7]
+	mi := &file_working_schedule_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -516,7 +580,7 @@ func (x *ReadWorkingSchedulePlannedRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ReadWorkingSchedulePlannedRequest.ProtoReflect.Descriptor instead.
 func (*ReadWorkingSchedulePlannedRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{7}
+	return file_working_schedule_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadWorkingSchedulePlannedRequest) GetId() int64 {
@@ -546,7 +610,7 @@ type ReadWorkingSchedulePlannedResponse struct {
 
 func (x *ReadWorkingSchedulePlannedResponse) Reset() {
 	*x = ReadWorkingSchedulePlannedResponse{}
-	mi := &file_working_schedule_proto_msgTypes[8]
+	mi := &file_working_schedule_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -558,7 +622,7 @@ func (x *ReadWorkingSchedulePlannedResponse) String() string {
 func (*ReadWorkingSchedulePlannedResponse) ProtoMessage() {}
 
 func (x *ReadWorkingSchedulePlannedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[8]
+	mi := &file_working_schedule_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -571,7 +635,7 @@ func (x *ReadWorkingSchedulePlannedResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ReadWorkingSchedulePlannedResponse.ProtoReflect.Descriptor instead.
 func (*ReadWorkingSchedulePlannedResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{8}
+	return file_working_schedule_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReadWorkingSchedulePlannedResponse) GetSlots() []*PlannedSlot {
@@ -599,7 +663,7 @@ type PlannedSlot struct {
 
 func (x *PlannedSlot) Reset() {
 	*x = PlannedSlot{}
-	mi := &file_working_schedule_proto_msgTypes[9]
+	mi := &file_working_schedule_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +675,7 @@ func (x *PlannedSlot) String() string {
 func (*PlannedSlot) ProtoMessage() {}
 
 func (x *PlannedSlot) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[9]
+	mi := &file_working_schedule_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +688,7 @@ func (x *PlannedSlot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlannedSlot.ProtoReflect.Descriptor instead.
 func (*PlannedSlot) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{9}
+	return file_working_schedule_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PlannedSlot) GetStartAt() int64 {
@@ -652,7 +716,7 @@ type PlannedDay struct {
 
 func (x *PlannedDay) Reset() {
 	*x = PlannedDay{}
-	mi := &file_working_schedule_proto_msgTypes[10]
+	mi := &file_working_schedule_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +728,7 @@ func (x *PlannedDay) String() string {
 func (*PlannedDay) ProtoMessage() {}
 
 func (x *PlannedDay) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[10]
+	mi := &file_working_schedule_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +741,7 @@ func (x *PlannedDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlannedDay.ProtoReflect.Descriptor instead.
 func (*PlannedDay) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{10}
+	return file_working_schedule_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PlannedDay) GetDate() int64 {
@@ -711,7 +775,7 @@ type SearchWorkingScheduleRequest struct {
 
 func (x *SearchWorkingScheduleRequest) Reset() {
 	*x = SearchWorkingScheduleRequest{}
-	mi := &file_working_schedule_proto_msgTypes[11]
+	mi := &file_working_schedule_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +787,7 @@ func (x *SearchWorkingScheduleRequest) String() string {
 func (*SearchWorkingScheduleRequest) ProtoMessage() {}
 
 func (x *SearchWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[11]
+	mi := &file_working_schedule_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +800,7 @@ func (x *SearchWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchWorkingScheduleRequest.ProtoReflect.Descriptor instead.
 func (*SearchWorkingScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{11}
+	return file_working_schedule_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SearchWorkingScheduleRequest) GetQ() string {
@@ -798,7 +862,7 @@ type SearchWorkingScheduleResponse struct {
 
 func (x *SearchWorkingScheduleResponse) Reset() {
 	*x = SearchWorkingScheduleResponse{}
-	mi := &file_working_schedule_proto_msgTypes[12]
+	mi := &file_working_schedule_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +874,7 @@ func (x *SearchWorkingScheduleResponse) String() string {
 func (*SearchWorkingScheduleResponse) ProtoMessage() {}
 
 func (x *SearchWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[12]
+	mi := &file_working_schedule_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +887,7 @@ func (x *SearchWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchWorkingScheduleResponse.ProtoReflect.Descriptor instead.
 func (*SearchWorkingScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{12}
+	return file_working_schedule_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchWorkingScheduleResponse) GetItems() []*WorkingSchedule {
@@ -849,7 +913,7 @@ type UpdateWorkingScheduleRequest struct {
 
 func (x *UpdateWorkingScheduleRequest) Reset() {
 	*x = UpdateWorkingScheduleRequest{}
-	mi := &file_working_schedule_proto_msgTypes[13]
+	mi := &file_working_schedule_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +925,7 @@ func (x *UpdateWorkingScheduleRequest) String() string {
 func (*UpdateWorkingScheduleRequest) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[13]
+	mi := &file_working_schedule_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -874,7 +938,7 @@ func (x *UpdateWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkingScheduleRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{13}
+	return file_working_schedule_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateWorkingScheduleRequest) GetItem() *WorkingSchedule {
@@ -893,7 +957,7 @@ type UpdateWorkingScheduleResponse struct {
 
 func (x *UpdateWorkingScheduleResponse) Reset() {
 	*x = UpdateWorkingScheduleResponse{}
-	mi := &file_working_schedule_proto_msgTypes[14]
+	mi := &file_working_schedule_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +969,7 @@ func (x *UpdateWorkingScheduleResponse) String() string {
 func (*UpdateWorkingScheduleResponse) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[14]
+	mi := &file_working_schedule_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +982,7 @@ func (x *UpdateWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkingScheduleResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{14}
+	return file_working_schedule_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateWorkingScheduleResponse) GetItem() *WorkingSchedule {
@@ -938,7 +1002,7 @@ type UpdateWorkingScheduleAddAgentsRequest struct {
 
 func (x *UpdateWorkingScheduleAddAgentsRequest) Reset() {
 	*x = UpdateWorkingScheduleAddAgentsRequest{}
-	mi := &file_working_schedule_proto_msgTypes[15]
+	mi := &file_working_schedule_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1014,7 @@ func (x *UpdateWorkingScheduleAddAgentsRequest) String() string {
 func (*UpdateWorkingScheduleAddAgentsRequest) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleAddAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[15]
+	mi := &file_working_schedule_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1027,7 @@ func (x *UpdateWorkingScheduleAddAgentsRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use UpdateWorkingScheduleAddAgentsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleAddAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{15}
+	return file_working_schedule_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateWorkingScheduleAddAgentsRequest) GetId() int64 {
@@ -989,7 +1053,7 @@ type UpdateWorkingScheduleAddAgentsResponse struct {
 
 func (x *UpdateWorkingScheduleAddAgentsResponse) Reset() {
 	*x = UpdateWorkingScheduleAddAgentsResponse{}
-	mi := &file_working_schedule_proto_msgTypes[16]
+	mi := &file_working_schedule_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1001,7 +1065,7 @@ func (x *UpdateWorkingScheduleAddAgentsResponse) String() string {
 func (*UpdateWorkingScheduleAddAgentsResponse) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleAddAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[16]
+	mi := &file_working_schedule_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1014,7 +1078,7 @@ func (x *UpdateWorkingScheduleAddAgentsResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use UpdateWorkingScheduleAddAgentsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleAddAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{16}
+	return file_working_schedule_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateWorkingScheduleAddAgentsResponse) GetAgents() []*LookupEntity {
@@ -1034,7 +1098,7 @@ type UpdateWorkingScheduleRemoveAgentsRequest struct {
 
 func (x *UpdateWorkingScheduleRemoveAgentsRequest) Reset() {
 	*x = UpdateWorkingScheduleRemoveAgentsRequest{}
-	mi := &file_working_schedule_proto_msgTypes[17]
+	mi := &file_working_schedule_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1110,7 @@ func (x *UpdateWorkingScheduleRemoveAgentsRequest) String() string {
 func (*UpdateWorkingScheduleRemoveAgentsRequest) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleRemoveAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[17]
+	mi := &file_working_schedule_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1123,7 @@ func (x *UpdateWorkingScheduleRemoveAgentsRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use UpdateWorkingScheduleRemoveAgentsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleRemoveAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{17}
+	return file_working_schedule_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateWorkingScheduleRemoveAgentsRequest) GetId() int64 {
@@ -1084,7 +1148,7 @@ type UpdateWorkingScheduleRemoveAgentsResponse struct {
 
 func (x *UpdateWorkingScheduleRemoveAgentsResponse) Reset() {
 	*x = UpdateWorkingScheduleRemoveAgentsResponse{}
-	mi := &file_working_schedule_proto_msgTypes[18]
+	mi := &file_working_schedule_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1160,7 @@ func (x *UpdateWorkingScheduleRemoveAgentsResponse) String() string {
 func (*UpdateWorkingScheduleRemoveAgentsResponse) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleRemoveAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[18]
+	mi := &file_working_schedule_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1173,7 @@ func (x *UpdateWorkingScheduleRemoveAgentsResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use UpdateWorkingScheduleRemoveAgentsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleRemoveAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{18}
+	return file_working_schedule_proto_rawDescGZIP(), []int{19}
 }
 
 type UpdateWorkingScheduleStateRequest struct {
@@ -1127,7 +1191,7 @@ type UpdateWorkingScheduleStateRequest struct {
 
 func (x *UpdateWorkingScheduleStateRequest) Reset() {
 	*x = UpdateWorkingScheduleStateRequest{}
-	mi := &file_working_schedule_proto_msgTypes[19]
+	mi := &file_working_schedule_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1203,7 @@ func (x *UpdateWorkingScheduleStateRequest) String() string {
 func (*UpdateWorkingScheduleStateRequest) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[19]
+	mi := &file_working_schedule_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1216,7 @@ func (x *UpdateWorkingScheduleStateRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateWorkingScheduleStateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleStateRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{19}
+	return file_working_schedule_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateWorkingScheduleStateRequest) GetId() int64 {
@@ -1194,7 +1258,7 @@ type UpdateWorkingScheduleStateResponse struct {
 
 func (x *UpdateWorkingScheduleStateResponse) Reset() {
 	*x = UpdateWorkingScheduleStateResponse{}
-	mi := &file_working_schedule_proto_msgTypes[20]
+	mi := &file_working_schedule_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1270,7 @@ func (x *UpdateWorkingScheduleStateResponse) String() string {
 func (*UpdateWorkingScheduleStateResponse) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[20]
+	mi := &file_working_schedule_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1283,7 @@ func (x *UpdateWorkingScheduleStateResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateWorkingScheduleStateResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleStateResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{20}
+	return file_working_schedule_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpdateWorkingScheduleStateResponse) GetItem() *WorkingSchedule {
@@ -1248,7 +1312,7 @@ type UpdateWorkingScheduleBlockOutsideActivityRequest struct {
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityRequest) Reset() {
 	*x = UpdateWorkingScheduleBlockOutsideActivityRequest{}
-	mi := &file_working_schedule_proto_msgTypes[21]
+	mi := &file_working_schedule_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1324,7 @@ func (x *UpdateWorkingScheduleBlockOutsideActivityRequest) String() string {
 func (*UpdateWorkingScheduleBlockOutsideActivityRequest) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[21]
+	mi := &file_working_schedule_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1337,7 @@ func (x *UpdateWorkingScheduleBlockOutsideActivityRequest) ProtoReflect() protor
 
 // Deprecated: Use UpdateWorkingScheduleBlockOutsideActivityRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleBlockOutsideActivityRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{21}
+	return file_working_schedule_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityRequest) GetId() int64 {
@@ -1306,7 +1370,7 @@ type UpdateWorkingScheduleBlockOutsideActivityResponse struct {
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityResponse) Reset() {
 	*x = UpdateWorkingScheduleBlockOutsideActivityResponse{}
-	mi := &file_working_schedule_proto_msgTypes[22]
+	mi := &file_working_schedule_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1382,7 @@ func (x *UpdateWorkingScheduleBlockOutsideActivityResponse) String() string {
 func (*UpdateWorkingScheduleBlockOutsideActivityResponse) ProtoMessage() {}
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[22]
+	mi := &file_working_schedule_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1395,7 @@ func (x *UpdateWorkingScheduleBlockOutsideActivityResponse) ProtoReflect() proto
 
 // Deprecated: Use UpdateWorkingScheduleBlockOutsideActivityResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkingScheduleBlockOutsideActivityResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{22}
+	return file_working_schedule_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateWorkingScheduleBlockOutsideActivityResponse) GetItem() *WorkingSchedule {
@@ -1350,7 +1414,7 @@ type DeleteWorkingScheduleRequest struct {
 
 func (x *DeleteWorkingScheduleRequest) Reset() {
 	*x = DeleteWorkingScheduleRequest{}
-	mi := &file_working_schedule_proto_msgTypes[23]
+	mi := &file_working_schedule_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1362,7 +1426,7 @@ func (x *DeleteWorkingScheduleRequest) String() string {
 func (*DeleteWorkingScheduleRequest) ProtoMessage() {}
 
 func (x *DeleteWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[23]
+	mi := &file_working_schedule_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1375,7 +1439,7 @@ func (x *DeleteWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkingScheduleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkingScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{23}
+	return file_working_schedule_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DeleteWorkingScheduleRequest) GetId() int64 {
@@ -1394,7 +1458,7 @@ type DeleteWorkingScheduleResponse struct {
 
 func (x *DeleteWorkingScheduleResponse) Reset() {
 	*x = DeleteWorkingScheduleResponse{}
-	mi := &file_working_schedule_proto_msgTypes[24]
+	mi := &file_working_schedule_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1470,7 @@ func (x *DeleteWorkingScheduleResponse) String() string {
 func (*DeleteWorkingScheduleResponse) ProtoMessage() {}
 
 func (x *DeleteWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[24]
+	mi := &file_working_schedule_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1483,7 @@ func (x *DeleteWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkingScheduleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkingScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{24}
+	return file_working_schedule_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteWorkingScheduleResponse) GetId() int64 {
@@ -1439,7 +1503,7 @@ type PlanWorkingScheduleRequest struct {
 
 func (x *PlanWorkingScheduleRequest) Reset() {
 	*x = PlanWorkingScheduleRequest{}
-	mi := &file_working_schedule_proto_msgTypes[25]
+	mi := &file_working_schedule_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1451,7 +1515,7 @@ func (x *PlanWorkingScheduleRequest) String() string {
 func (*PlanWorkingScheduleRequest) ProtoMessage() {}
 
 func (x *PlanWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[25]
+	mi := &file_working_schedule_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1464,7 +1528,7 @@ func (x *PlanWorkingScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanWorkingScheduleRequest.ProtoReflect.Descriptor instead.
 func (*PlanWorkingScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{25}
+	return file_working_schedule_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PlanWorkingScheduleRequest) GetId() int64 {
@@ -1490,7 +1554,7 @@ type PlanWorkingScheduleResponse struct {
 
 func (x *PlanWorkingScheduleResponse) Reset() {
 	*x = PlanWorkingScheduleResponse{}
-	mi := &file_working_schedule_proto_msgTypes[26]
+	mi := &file_working_schedule_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1502,7 +1566,7 @@ func (x *PlanWorkingScheduleResponse) String() string {
 func (*PlanWorkingScheduleResponse) ProtoMessage() {}
 
 func (x *PlanWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[26]
+	mi := &file_working_schedule_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1515,7 +1579,7 @@ func (x *PlanWorkingScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanWorkingScheduleResponse.ProtoReflect.Descriptor instead.
 func (*PlanWorkingScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{26}
+	return file_working_schedule_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *PlanWorkingScheduleResponse) GetJob() *PlanningJob {
@@ -1534,7 +1598,7 @@ type CancelWorkingSchedulePlanningRequest struct {
 
 func (x *CancelWorkingSchedulePlanningRequest) Reset() {
 	*x = CancelWorkingSchedulePlanningRequest{}
-	mi := &file_working_schedule_proto_msgTypes[27]
+	mi := &file_working_schedule_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1610,7 @@ func (x *CancelWorkingSchedulePlanningRequest) String() string {
 func (*CancelWorkingSchedulePlanningRequest) ProtoMessage() {}
 
 func (x *CancelWorkingSchedulePlanningRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[27]
+	mi := &file_working_schedule_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1623,7 @@ func (x *CancelWorkingSchedulePlanningRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use CancelWorkingSchedulePlanningRequest.ProtoReflect.Descriptor instead.
 func (*CancelWorkingSchedulePlanningRequest) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{27}
+	return file_working_schedule_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CancelWorkingSchedulePlanningRequest) GetId() int64 {
@@ -1578,7 +1642,7 @@ type CancelWorkingSchedulePlanningResponse struct {
 
 func (x *CancelWorkingSchedulePlanningResponse) Reset() {
 	*x = CancelWorkingSchedulePlanningResponse{}
-	mi := &file_working_schedule_proto_msgTypes[28]
+	mi := &file_working_schedule_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1654,7 @@ func (x *CancelWorkingSchedulePlanningResponse) String() string {
 func (*CancelWorkingSchedulePlanningResponse) ProtoMessage() {}
 
 func (x *CancelWorkingSchedulePlanningResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[28]
+	mi := &file_working_schedule_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1603,7 +1667,7 @@ func (x *CancelWorkingSchedulePlanningResponse) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use CancelWorkingSchedulePlanningResponse.ProtoReflect.Descriptor instead.
 func (*CancelWorkingSchedulePlanningResponse) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{28}
+	return file_working_schedule_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CancelWorkingSchedulePlanningResponse) GetJob() *PlanningJob {
@@ -1629,7 +1693,7 @@ type PlanningJob struct {
 
 func (x *PlanningJob) Reset() {
 	*x = PlanningJob{}
-	mi := &file_working_schedule_proto_msgTypes[29]
+	mi := &file_working_schedule_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1641,7 +1705,7 @@ func (x *PlanningJob) String() string {
 func (*PlanningJob) ProtoMessage() {}
 
 func (x *PlanningJob) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[29]
+	mi := &file_working_schedule_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1654,7 +1718,7 @@ func (x *PlanningJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanningJob.ProtoReflect.Descriptor instead.
 func (*PlanningJob) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{29}
+	return file_working_schedule_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PlanningJob) GetId() int64 {
@@ -1739,7 +1803,7 @@ type WorkingSchedule struct {
 
 func (x *WorkingSchedule) Reset() {
 	*x = WorkingSchedule{}
-	mi := &file_working_schedule_proto_msgTypes[30]
+	mi := &file_working_schedule_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1751,7 +1815,7 @@ func (x *WorkingSchedule) String() string {
 func (*WorkingSchedule) ProtoMessage() {}
 
 func (x *WorkingSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_working_schedule_proto_msgTypes[30]
+	mi := &file_working_schedule_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1764,7 +1828,7 @@ func (x *WorkingSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkingSchedule.ProtoReflect.Descriptor instead.
 func (*WorkingSchedule) Descriptor() ([]byte, []int) {
-	return file_working_schedule_proto_rawDescGZIP(), []int{30}
+	return file_working_schedule_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *WorkingSchedule) GetId() int64 {
@@ -1936,13 +2000,17 @@ const file_working_schedule_proto_rawDesc = "" +
 	"\x04item\x18\x01 \x01(\v2\x14.wfm.WorkingScheduleR\x04item\"i\n" +
 	"\"ReadWorkingScheduleForecastRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id\x12*\n" +
-	"\x04date\x18\x03 \x01(\v2\x0e.wfm.DateRangeB\x06\xbaH\x03\xc8\x01\x01R\x04date\"N\n" +
+	"\x04date\x18\x03 \x01(\v2\x0e.wfm.DateRangeB\x06\xbaH\x03\xc8\x01\x01R\x04date\"t\n" +
 	"#ReadWorkingScheduleForecastResponse\x12'\n" +
-	"\x05items\x18\x02 \x03(\v2\x11.wfm.ForecastHourR\x05items\"U\n" +
+	"\x05hours\x18\x02 \x03(\v2\x11.wfm.ForecastHourR\x05hours\x12$\n" +
+	"\x04days\x18\x03 \x03(\v2\x10.wfm.ForecastDayR\x04days\"U\n" +
 	"\fForecastHour\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\x03R\x04date\x12\x19\n" +
 	"\bstart_at\x18\x02 \x01(\x03R\astartAt\x12\x16\n" +
-	"\x06agents\x18\x03 \x01(\x05R\x06agents\"h\n" +
+	"\x06agents\x18\x03 \x01(\x05R\x06agents\"9\n" +
+	"\vForecastDay\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\x03R\x04date\x12\x16\n" +
+	"\x06agents\x18\x02 \x01(\x05R\x06agents\"h\n" +
 	"!ReadWorkingSchedulePlannedRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\x03B\a\xbaH\x04\"\x02 \x00R\x02id\x12*\n" +
 	"\x04date\x18\x02 \x01(\v2\x0e.wfm.DateRangeB\x06\xbaH\x03\xc8\x01\x01R\x04date\"q\n" +
@@ -2103,7 +2171,7 @@ func file_working_schedule_proto_rawDescGZIP() []byte {
 }
 
 var file_working_schedule_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_working_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_working_schedule_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_working_schedule_proto_goTypes = []any{
 	(PlanningJobState)(0),                                     // 0: wfm.PlanningJobState
 	(WorkingScheduleState)(0),                                 // 1: wfm.WorkingScheduleState
@@ -2114,94 +2182,96 @@ var file_working_schedule_proto_goTypes = []any{
 	(*ReadWorkingScheduleForecastRequest)(nil),                // 6: wfm.ReadWorkingScheduleForecastRequest
 	(*ReadWorkingScheduleForecastResponse)(nil),               // 7: wfm.ReadWorkingScheduleForecastResponse
 	(*ForecastHour)(nil),                                      // 8: wfm.ForecastHour
-	(*ReadWorkingSchedulePlannedRequest)(nil),                 // 9: wfm.ReadWorkingSchedulePlannedRequest
-	(*ReadWorkingSchedulePlannedResponse)(nil),                // 10: wfm.ReadWorkingSchedulePlannedResponse
-	(*PlannedSlot)(nil),                                       // 11: wfm.PlannedSlot
-	(*PlannedDay)(nil),                                        // 12: wfm.PlannedDay
-	(*SearchWorkingScheduleRequest)(nil),                      // 13: wfm.SearchWorkingScheduleRequest
-	(*SearchWorkingScheduleResponse)(nil),                     // 14: wfm.SearchWorkingScheduleResponse
-	(*UpdateWorkingScheduleRequest)(nil),                      // 15: wfm.UpdateWorkingScheduleRequest
-	(*UpdateWorkingScheduleResponse)(nil),                     // 16: wfm.UpdateWorkingScheduleResponse
-	(*UpdateWorkingScheduleAddAgentsRequest)(nil),             // 17: wfm.UpdateWorkingScheduleAddAgentsRequest
-	(*UpdateWorkingScheduleAddAgentsResponse)(nil),            // 18: wfm.UpdateWorkingScheduleAddAgentsResponse
-	(*UpdateWorkingScheduleRemoveAgentsRequest)(nil),          // 19: wfm.UpdateWorkingScheduleRemoveAgentsRequest
-	(*UpdateWorkingScheduleRemoveAgentsResponse)(nil),         // 20: wfm.UpdateWorkingScheduleRemoveAgentsResponse
-	(*UpdateWorkingScheduleStateRequest)(nil),                 // 21: wfm.UpdateWorkingScheduleStateRequest
-	(*UpdateWorkingScheduleStateResponse)(nil),                // 22: wfm.UpdateWorkingScheduleStateResponse
-	(*UpdateWorkingScheduleBlockOutsideActivityRequest)(nil),  // 23: wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
-	(*UpdateWorkingScheduleBlockOutsideActivityResponse)(nil), // 24: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
-	(*DeleteWorkingScheduleRequest)(nil),                      // 25: wfm.DeleteWorkingScheduleRequest
-	(*DeleteWorkingScheduleResponse)(nil),                     // 26: wfm.DeleteWorkingScheduleResponse
-	(*PlanWorkingScheduleRequest)(nil),                        // 27: wfm.PlanWorkingScheduleRequest
-	(*PlanWorkingScheduleResponse)(nil),                       // 28: wfm.PlanWorkingScheduleResponse
-	(*CancelWorkingSchedulePlanningRequest)(nil),              // 29: wfm.CancelWorkingSchedulePlanningRequest
-	(*CancelWorkingSchedulePlanningResponse)(nil),             // 30: wfm.CancelWorkingSchedulePlanningResponse
-	(*PlanningJob)(nil),                                       // 31: wfm.PlanningJob
-	(*WorkingSchedule)(nil),                                   // 32: wfm.WorkingSchedule
-	(*DateRange)(nil),                                         // 33: wfm.DateRange
-	(*LookupEntity)(nil),                                      // 34: wfm.LookupEntity
+	(*ForecastDay)(nil),                                       // 9: wfm.ForecastDay
+	(*ReadWorkingSchedulePlannedRequest)(nil),                 // 10: wfm.ReadWorkingSchedulePlannedRequest
+	(*ReadWorkingSchedulePlannedResponse)(nil),                // 11: wfm.ReadWorkingSchedulePlannedResponse
+	(*PlannedSlot)(nil),                                       // 12: wfm.PlannedSlot
+	(*PlannedDay)(nil),                                        // 13: wfm.PlannedDay
+	(*SearchWorkingScheduleRequest)(nil),                      // 14: wfm.SearchWorkingScheduleRequest
+	(*SearchWorkingScheduleResponse)(nil),                     // 15: wfm.SearchWorkingScheduleResponse
+	(*UpdateWorkingScheduleRequest)(nil),                      // 16: wfm.UpdateWorkingScheduleRequest
+	(*UpdateWorkingScheduleResponse)(nil),                     // 17: wfm.UpdateWorkingScheduleResponse
+	(*UpdateWorkingScheduleAddAgentsRequest)(nil),             // 18: wfm.UpdateWorkingScheduleAddAgentsRequest
+	(*UpdateWorkingScheduleAddAgentsResponse)(nil),            // 19: wfm.UpdateWorkingScheduleAddAgentsResponse
+	(*UpdateWorkingScheduleRemoveAgentsRequest)(nil),          // 20: wfm.UpdateWorkingScheduleRemoveAgentsRequest
+	(*UpdateWorkingScheduleRemoveAgentsResponse)(nil),         // 21: wfm.UpdateWorkingScheduleRemoveAgentsResponse
+	(*UpdateWorkingScheduleStateRequest)(nil),                 // 22: wfm.UpdateWorkingScheduleStateRequest
+	(*UpdateWorkingScheduleStateResponse)(nil),                // 23: wfm.UpdateWorkingScheduleStateResponse
+	(*UpdateWorkingScheduleBlockOutsideActivityRequest)(nil),  // 24: wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
+	(*UpdateWorkingScheduleBlockOutsideActivityResponse)(nil), // 25: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
+	(*DeleteWorkingScheduleRequest)(nil),                      // 26: wfm.DeleteWorkingScheduleRequest
+	(*DeleteWorkingScheduleResponse)(nil),                     // 27: wfm.DeleteWorkingScheduleResponse
+	(*PlanWorkingScheduleRequest)(nil),                        // 28: wfm.PlanWorkingScheduleRequest
+	(*PlanWorkingScheduleResponse)(nil),                       // 29: wfm.PlanWorkingScheduleResponse
+	(*CancelWorkingSchedulePlanningRequest)(nil),              // 30: wfm.CancelWorkingSchedulePlanningRequest
+	(*CancelWorkingSchedulePlanningResponse)(nil),             // 31: wfm.CancelWorkingSchedulePlanningResponse
+	(*PlanningJob)(nil),                                       // 32: wfm.PlanningJob
+	(*WorkingSchedule)(nil),                                   // 33: wfm.WorkingSchedule
+	(*DateRange)(nil),                                         // 34: wfm.DateRange
+	(*LookupEntity)(nil),                                      // 35: wfm.LookupEntity
 }
 var file_working_schedule_proto_depIdxs = []int32{
-	32, // 0: wfm.CreateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
-	32, // 1: wfm.CreateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
-	32, // 2: wfm.ReadWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
-	33, // 3: wfm.ReadWorkingScheduleForecastRequest.date:type_name -> wfm.DateRange
-	8,  // 4: wfm.ReadWorkingScheduleForecastResponse.items:type_name -> wfm.ForecastHour
-	33, // 5: wfm.ReadWorkingSchedulePlannedRequest.date:type_name -> wfm.DateRange
-	11, // 6: wfm.ReadWorkingSchedulePlannedResponse.slots:type_name -> wfm.PlannedSlot
-	12, // 7: wfm.ReadWorkingSchedulePlannedResponse.days:type_name -> wfm.PlannedDay
-	1,  // 8: wfm.SearchWorkingScheduleRequest.state:type_name -> wfm.WorkingScheduleState
-	32, // 9: wfm.SearchWorkingScheduleResponse.items:type_name -> wfm.WorkingSchedule
-	32, // 10: wfm.UpdateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
-	32, // 11: wfm.UpdateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
-	34, // 12: wfm.UpdateWorkingScheduleAddAgentsRequest.agents:type_name -> wfm.LookupEntity
-	34, // 13: wfm.UpdateWorkingScheduleAddAgentsResponse.agents:type_name -> wfm.LookupEntity
-	1,  // 14: wfm.UpdateWorkingScheduleStateRequest.state:type_name -> wfm.WorkingScheduleState
-	32, // 15: wfm.UpdateWorkingScheduleStateResponse.item:type_name -> wfm.WorkingSchedule
-	32, // 16: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse.item:type_name -> wfm.WorkingSchedule
-	31, // 17: wfm.PlanWorkingScheduleResponse.job:type_name -> wfm.PlanningJob
-	31, // 18: wfm.CancelWorkingSchedulePlanningResponse.job:type_name -> wfm.PlanningJob
-	0,  // 19: wfm.PlanningJob.state:type_name -> wfm.PlanningJobState
-	34, // 20: wfm.PlanningJob.created_by:type_name -> wfm.LookupEntity
-	34, // 21: wfm.WorkingSchedule.created_by:type_name -> wfm.LookupEntity
-	34, // 22: wfm.WorkingSchedule.updated_by:type_name -> wfm.LookupEntity
-	1,  // 23: wfm.WorkingSchedule.state:type_name -> wfm.WorkingScheduleState
-	34, // 24: wfm.WorkingSchedule.team:type_name -> wfm.LookupEntity
-	34, // 25: wfm.WorkingSchedule.calendar:type_name -> wfm.LookupEntity
-	34, // 26: wfm.WorkingSchedule.extra_skills:type_name -> wfm.LookupEntity
-	34, // 27: wfm.WorkingSchedule.agents:type_name -> wfm.LookupEntity
-	31, // 28: wfm.WorkingSchedule.last_planning:type_name -> wfm.PlanningJob
-	2,  // 29: wfm.WorkingScheduleService.CreateWorkingSchedule:input_type -> wfm.CreateWorkingScheduleRequest
-	4,  // 30: wfm.WorkingScheduleService.ReadWorkingSchedule:input_type -> wfm.ReadWorkingScheduleRequest
-	6,  // 31: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:input_type -> wfm.ReadWorkingScheduleForecastRequest
-	9,  // 32: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:input_type -> wfm.ReadWorkingSchedulePlannedRequest
-	13, // 33: wfm.WorkingScheduleService.SearchWorkingSchedule:input_type -> wfm.SearchWorkingScheduleRequest
-	15, // 34: wfm.WorkingScheduleService.UpdateWorkingSchedule:input_type -> wfm.UpdateWorkingScheduleRequest
-	17, // 35: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:input_type -> wfm.UpdateWorkingScheduleAddAgentsRequest
-	19, // 36: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:input_type -> wfm.UpdateWorkingScheduleRemoveAgentsRequest
-	21, // 37: wfm.WorkingScheduleService.UpdateWorkingScheduleState:input_type -> wfm.UpdateWorkingScheduleStateRequest
-	23, // 38: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:input_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
-	27, // 39: wfm.WorkingScheduleService.PlanWorkingSchedule:input_type -> wfm.PlanWorkingScheduleRequest
-	29, // 40: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:input_type -> wfm.CancelWorkingSchedulePlanningRequest
-	25, // 41: wfm.WorkingScheduleService.DeleteWorkingSchedule:input_type -> wfm.DeleteWorkingScheduleRequest
-	3,  // 42: wfm.WorkingScheduleService.CreateWorkingSchedule:output_type -> wfm.CreateWorkingScheduleResponse
-	5,  // 43: wfm.WorkingScheduleService.ReadWorkingSchedule:output_type -> wfm.ReadWorkingScheduleResponse
-	7,  // 44: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:output_type -> wfm.ReadWorkingScheduleForecastResponse
-	10, // 45: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:output_type -> wfm.ReadWorkingSchedulePlannedResponse
-	14, // 46: wfm.WorkingScheduleService.SearchWorkingSchedule:output_type -> wfm.SearchWorkingScheduleResponse
-	16, // 47: wfm.WorkingScheduleService.UpdateWorkingSchedule:output_type -> wfm.UpdateWorkingScheduleResponse
-	18, // 48: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:output_type -> wfm.UpdateWorkingScheduleAddAgentsResponse
-	20, // 49: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:output_type -> wfm.UpdateWorkingScheduleRemoveAgentsResponse
-	22, // 50: wfm.WorkingScheduleService.UpdateWorkingScheduleState:output_type -> wfm.UpdateWorkingScheduleStateResponse
-	24, // 51: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:output_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
-	28, // 52: wfm.WorkingScheduleService.PlanWorkingSchedule:output_type -> wfm.PlanWorkingScheduleResponse
-	30, // 53: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:output_type -> wfm.CancelWorkingSchedulePlanningResponse
-	26, // 54: wfm.WorkingScheduleService.DeleteWorkingSchedule:output_type -> wfm.DeleteWorkingScheduleResponse
-	42, // [42:55] is the sub-list for method output_type
-	29, // [29:42] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	33, // 0: wfm.CreateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
+	33, // 1: wfm.CreateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
+	33, // 2: wfm.ReadWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
+	34, // 3: wfm.ReadWorkingScheduleForecastRequest.date:type_name -> wfm.DateRange
+	8,  // 4: wfm.ReadWorkingScheduleForecastResponse.hours:type_name -> wfm.ForecastHour
+	9,  // 5: wfm.ReadWorkingScheduleForecastResponse.days:type_name -> wfm.ForecastDay
+	34, // 6: wfm.ReadWorkingSchedulePlannedRequest.date:type_name -> wfm.DateRange
+	12, // 7: wfm.ReadWorkingSchedulePlannedResponse.slots:type_name -> wfm.PlannedSlot
+	13, // 8: wfm.ReadWorkingSchedulePlannedResponse.days:type_name -> wfm.PlannedDay
+	1,  // 9: wfm.SearchWorkingScheduleRequest.state:type_name -> wfm.WorkingScheduleState
+	33, // 10: wfm.SearchWorkingScheduleResponse.items:type_name -> wfm.WorkingSchedule
+	33, // 11: wfm.UpdateWorkingScheduleRequest.item:type_name -> wfm.WorkingSchedule
+	33, // 12: wfm.UpdateWorkingScheduleResponse.item:type_name -> wfm.WorkingSchedule
+	35, // 13: wfm.UpdateWorkingScheduleAddAgentsRequest.agents:type_name -> wfm.LookupEntity
+	35, // 14: wfm.UpdateWorkingScheduleAddAgentsResponse.agents:type_name -> wfm.LookupEntity
+	1,  // 15: wfm.UpdateWorkingScheduleStateRequest.state:type_name -> wfm.WorkingScheduleState
+	33, // 16: wfm.UpdateWorkingScheduleStateResponse.item:type_name -> wfm.WorkingSchedule
+	33, // 17: wfm.UpdateWorkingScheduleBlockOutsideActivityResponse.item:type_name -> wfm.WorkingSchedule
+	32, // 18: wfm.PlanWorkingScheduleResponse.job:type_name -> wfm.PlanningJob
+	32, // 19: wfm.CancelWorkingSchedulePlanningResponse.job:type_name -> wfm.PlanningJob
+	0,  // 20: wfm.PlanningJob.state:type_name -> wfm.PlanningJobState
+	35, // 21: wfm.PlanningJob.created_by:type_name -> wfm.LookupEntity
+	35, // 22: wfm.WorkingSchedule.created_by:type_name -> wfm.LookupEntity
+	35, // 23: wfm.WorkingSchedule.updated_by:type_name -> wfm.LookupEntity
+	1,  // 24: wfm.WorkingSchedule.state:type_name -> wfm.WorkingScheduleState
+	35, // 25: wfm.WorkingSchedule.team:type_name -> wfm.LookupEntity
+	35, // 26: wfm.WorkingSchedule.calendar:type_name -> wfm.LookupEntity
+	35, // 27: wfm.WorkingSchedule.extra_skills:type_name -> wfm.LookupEntity
+	35, // 28: wfm.WorkingSchedule.agents:type_name -> wfm.LookupEntity
+	32, // 29: wfm.WorkingSchedule.last_planning:type_name -> wfm.PlanningJob
+	2,  // 30: wfm.WorkingScheduleService.CreateWorkingSchedule:input_type -> wfm.CreateWorkingScheduleRequest
+	4,  // 31: wfm.WorkingScheduleService.ReadWorkingSchedule:input_type -> wfm.ReadWorkingScheduleRequest
+	6,  // 32: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:input_type -> wfm.ReadWorkingScheduleForecastRequest
+	10, // 33: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:input_type -> wfm.ReadWorkingSchedulePlannedRequest
+	14, // 34: wfm.WorkingScheduleService.SearchWorkingSchedule:input_type -> wfm.SearchWorkingScheduleRequest
+	16, // 35: wfm.WorkingScheduleService.UpdateWorkingSchedule:input_type -> wfm.UpdateWorkingScheduleRequest
+	18, // 36: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:input_type -> wfm.UpdateWorkingScheduleAddAgentsRequest
+	20, // 37: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:input_type -> wfm.UpdateWorkingScheduleRemoveAgentsRequest
+	22, // 38: wfm.WorkingScheduleService.UpdateWorkingScheduleState:input_type -> wfm.UpdateWorkingScheduleStateRequest
+	24, // 39: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:input_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityRequest
+	28, // 40: wfm.WorkingScheduleService.PlanWorkingSchedule:input_type -> wfm.PlanWorkingScheduleRequest
+	30, // 41: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:input_type -> wfm.CancelWorkingSchedulePlanningRequest
+	26, // 42: wfm.WorkingScheduleService.DeleteWorkingSchedule:input_type -> wfm.DeleteWorkingScheduleRequest
+	3,  // 43: wfm.WorkingScheduleService.CreateWorkingSchedule:output_type -> wfm.CreateWorkingScheduleResponse
+	5,  // 44: wfm.WorkingScheduleService.ReadWorkingSchedule:output_type -> wfm.ReadWorkingScheduleResponse
+	7,  // 45: wfm.WorkingScheduleService.ReadWorkingScheduleForecast:output_type -> wfm.ReadWorkingScheduleForecastResponse
+	11, // 46: wfm.WorkingScheduleService.ReadWorkingSchedulePlanned:output_type -> wfm.ReadWorkingSchedulePlannedResponse
+	15, // 47: wfm.WorkingScheduleService.SearchWorkingSchedule:output_type -> wfm.SearchWorkingScheduleResponse
+	17, // 48: wfm.WorkingScheduleService.UpdateWorkingSchedule:output_type -> wfm.UpdateWorkingScheduleResponse
+	19, // 49: wfm.WorkingScheduleService.UpdateWorkingScheduleAddAgents:output_type -> wfm.UpdateWorkingScheduleAddAgentsResponse
+	21, // 50: wfm.WorkingScheduleService.UpdateWorkingScheduleRemoveAgents:output_type -> wfm.UpdateWorkingScheduleRemoveAgentsResponse
+	23, // 51: wfm.WorkingScheduleService.UpdateWorkingScheduleState:output_type -> wfm.UpdateWorkingScheduleStateResponse
+	25, // 52: wfm.WorkingScheduleService.UpdateWorkingScheduleBlockOutsideActivity:output_type -> wfm.UpdateWorkingScheduleBlockOutsideActivityResponse
+	29, // 53: wfm.WorkingScheduleService.PlanWorkingSchedule:output_type -> wfm.PlanWorkingScheduleResponse
+	31, // 54: wfm.WorkingScheduleService.CancelWorkingSchedulePlanning:output_type -> wfm.CancelWorkingSchedulePlanningResponse
+	27, // 55: wfm.WorkingScheduleService.DeleteWorkingSchedule:output_type -> wfm.DeleteWorkingScheduleResponse
+	43, // [43:56] is the sub-list for method output_type
+	30, // [30:43] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_working_schedule_proto_init() }
@@ -2211,15 +2281,15 @@ func file_working_schedule_proto_init() {
 	}
 	file_lookup_proto_init()
 	file_filter_proto_init()
-	file_working_schedule_proto_msgTypes[11].OneofWrappers = []any{}
-	file_working_schedule_proto_msgTypes[19].OneofWrappers = []any{}
+	file_working_schedule_proto_msgTypes[12].OneofWrappers = []any{}
+	file_working_schedule_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_working_schedule_proto_rawDesc), len(file_working_schedule_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   31,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

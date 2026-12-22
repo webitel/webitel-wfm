@@ -1416,9 +1416,10 @@ paths:
             tags:
                 - WorkingScheduleService
             description: |-
-                How many agents each hour of a period needs, from the forecast procedure of the team. The
-                 procedure runs on every call and nothing is stored, so edits of the schedule do not change
-                 the result. A team without a forecast calculation gets no hours.
+                How many agents each hour of a period needs, from the forecast procedure of the team, and
+                 per day the most any of its hours needs. The procedure runs on every call and nothing is
+                 stored, so edits of the schedule do not change the result. A team without a forecast
+                 calculation gets no hours and no days.
             operationId: WorkingScheduleService_ReadWorkingScheduleForecast
             parameters:
                 - name: id
@@ -2148,6 +2149,18 @@ components:
                     type: array
                     items:
                         type: string
+        ForecastDay:
+            type: object
+            properties:
+                date:
+                    type: string
+                    description: |-
+                        The day in the zone of the schedule's calendar, a date as in DateRange: 00:00 UTC of the
+                         day, epoch milliseconds.
+                agents:
+                    type: integer
+                    description: The most agents an hour of the day needs.
+                    format: int32
         ForecastHour:
             type: object
             properties:
@@ -2298,10 +2311,15 @@ components:
         ReadWorkingScheduleForecastResponse:
             type: object
             properties:
-                items:
+                hours:
                     type: array
                     items:
                         $ref: '#/components/schemas/ForecastHour'
+                days:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ForecastDay'
+                    description: One number per day, for Week and Month.
         ReadWorkingSchedulePlannedResponse:
             type: object
             properties:

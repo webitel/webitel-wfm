@@ -66,7 +66,7 @@ func TestForecastPeriodIsInMillis(t *testing.T) {
 	got("schedule forecast")
 
 	day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC).UnixMilli()
-	if h := out.GetItems(); len(h) != 1 || h[0].GetDate() != day || h[0].GetStartAt() != hour.UnixMilli() || h[0].GetAgents() != 3 {
+	if h := out.GetHours(); len(h) != 1 || h[0].GetDate() != day || h[0].GetStartAt() != hour.UnixMilli() || h[0].GetAgents() != 3 {
 		t.Errorf("forecast = %v, want 3 agents at %d on %d", h, hour.UnixMilli(), day)
 	}
 
@@ -87,5 +87,15 @@ func TestForecastPeriodIsInMillis(t *testing.T) {
 
 	if h := res.GetItems(); res.GetTotal() != 9 || len(h) != 1 || h[0].GetDate() != day || h[0].GetStartAt() != hour.UnixMilli() {
 		t.Errorf("execute = %v of %d, want the hour on %d of 9", h, res.GetTotal(), day)
+	}
+}
+
+// Week and Month show one number a day: the busiest hour of it, whatever order the procedure returns hours in.
+func TestForecastDaysKeepTheBusiestHour(t *testing.T) {
+	hour := func(day, agents int32) *pb.ForecastHour { return &pb.ForecastHour{Date: int64(day), Agents: agents} }
+
+	got := forecastDays([]*pb.ForecastHour{hour(2, 4), hour(1, 3), hour(2, 7), hour(1, 5), hour(2, 0)})
+	if len(got) != 2 || got[0].GetDate() != 1 || got[0].GetAgents() != 5 || got[1].GetDate() != 2 || got[1].GetAgents() != 7 {
+		t.Errorf("days = %v, want 5 on day 1 and 7 on day 2", got)
 	}
 }
