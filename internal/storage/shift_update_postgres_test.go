@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -87,6 +88,45 @@ func TestUpdateShiftOnPostgres(t *testing.T) {
 
 	if out.WorkingDate.Time.Format("2006-01-02") != "2026-11-05" || out.Ver != 3 || len(out.Pauses) != 1 || len(out.Skills) != 0 {
 		t.Errorf("night shift = %+v", out)
+	}
+}
+
+// The night the clocks go back a whole day lasts 25 hours: the template writes it, and both a new shift and an edit
+// that come in UTC take it.
+func TestShiftOfADayOf25HoursOnPostgres(t *testing.T) {
+	db, conn := newPostgres(t, shiftSeed)
+	ctx := context.Background()
+	s := NewAgentWorkingSchedule(db)
+	user := &model.SignedInUser{ID: 1, DomainID: 1}
+
+	sunday := time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC)
+
+	tpl := &model.WeekTemplate{Agents: []int64{1}, From: sunday, To: sunday, Days: map[time.Weekday][]model.ShiftTemplateTime{time.Sunday: {{Start: 0, End: 1440}}}}
+	if _, err := s.CreateTemplateShifts(ctx, user, 1, tpl); err != nil {
+		t.Fatalf("template: %v %v", err, violationsOf(err))
+	}
+
+	day := func() *model.Shift {
+		in := shiftAt(t, 0, "2026-10-25 00:00+03", "2026-10-26 00:00+02")
+		in.Start, in.End = in.Start.UTC(), in.End.UTC()
+
+		return in
+	}
+
+	var id int64
+	if err := conn.QueryRow(ctx, "SELECT id FROM wfm.agent_working_schedule WHERE working_schedule_agent_id = 1").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.UpdateShift(ctx, user, 1, id, 1, day()); err != nil {
+		t.Errorf("edit: %v %v", err, violationsOf(err))
+	}
+
+	in := day()
+	in.AgentID = 2
+
+	if _, err := s.CreateShifts(ctx, user, 1, []*model.Shift{in}); err != nil {
+		t.Errorf("create: %v %v", err, violationsOf(err))
 	}
 }
 

@@ -37,10 +37,6 @@ func (a *AgentWorkingSchedule) CreateShifts(ctx context.Context, user *model.Sig
 		return nil, nil
 	}
 
-	if err := model.ValidateShifts(in); err != nil {
-		return nil, err
-	}
-
 	agents := make([]int64, 0, len(in))
 	for _, shift := range in {
 		agents = append(agents, shift.AgentID)
@@ -51,6 +47,10 @@ func (a *AgentWorkingSchedule) CreateShifts(ctx context.Context, user *model.Sig
 	err := a.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
 		schedule, err := lockForShifts(ctx, tx, user.DomainID, scheduleID, agents)
 		if err != nil {
+			return err
+		}
+
+		if err := model.ValidateShifts(in, schedule.zone); err != nil {
 			return err
 		}
 
@@ -90,7 +90,7 @@ func (a *AgentWorkingSchedule) CreateTemplateShifts(ctx context.Context, user *m
 			return err
 		}
 
-		if err := model.ValidateShifts(in); err != nil {
+		if err := model.ValidateShifts(in, schedule.zone); err != nil {
 			return err
 		}
 
@@ -168,15 +168,15 @@ func lockForShifts(ctx context.Context, tx dbsql.Tx, domainID, scheduleID int64,
 
 // UpdateShift replaces a shift whole, its pauses and skills included, under the rules of CreateShifts.
 func (a *AgentWorkingSchedule) UpdateShift(ctx context.Context, user *model.SignedInUser, scheduleID, id int64, ver int32, in *model.Shift) (*model.AgentScheduleShift, error) {
-	if err := in.Validate(); err != nil {
-		return nil, err
-	}
-
 	var out *model.AgentScheduleShift
 
 	err := a.db.InTx(ctx, func(ctx context.Context, tx dbsql.Tx) error {
 		schedule, agent, err := lockShift(ctx, tx, user.DomainID, scheduleID, id, ver)
 		if err != nil {
+			return err
+		}
+
+		if err := in.Validate(schedule.zone); err != nil {
 			return err
 		}
 
