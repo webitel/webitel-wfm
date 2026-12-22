@@ -26,7 +26,7 @@ INSERT INTO wfm.working_condition (id, domain_id, created_by, updated_by, name, 
 VALUES (2, 1, 1, 1, 'day', 1, 1, 7.5, 20);
 UPDATE wfm.agent_working_conditions SET working_condition_id = 2 WHERE agent_id = 1;
 INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VALUES (2, 1, 1, 1, 'own');
-INSERT INTO wfm.pause_template_cause (domain_id, pause_template_id, pause_cause_id, duration) VALUES (1, 1, NULL, 15), (1, 1, 1, 60), (1, 1, NULL, 10), (1, 2, NULL, 30);
+INSERT INTO wfm.pause_template_cause (domain_id, pause_template_id, pause_cause_id, duration) VALUES (1, 1, NULL, 0), (1, 1, NULL, 15), (1, 1, 1, 60), (1, 1, NULL, 10), (1, 2, NULL, 30);
 UPDATE wfm.agent_working_conditions SET pause_template_id = 2 WHERE agent_id = 2;
 UPDATE call_center.cc_team SET forecast_calculation_id = 7 WHERE id = 1;
 INSERT INTO wfm.agent_working_schedule (domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at)

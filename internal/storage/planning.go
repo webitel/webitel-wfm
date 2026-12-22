@@ -43,7 +43,8 @@ SELECT wsa.agent_id                AS id,
                                   ORDER BY ptc.id)
                  FROM wfm.pause_template_cause ptc
                  WHERE ptc.domain_id = $1
-                   AND ptc.pause_template_id = coalesce(awc.pause_template_id, wc.pause_template_id)), '[]') AS pauses,
+                   AND ptc.pause_template_id = coalesce(awc.pause_template_id, wc.pause_template_id)
+                   AND ptc.duration > 0), '[]') AS pauses,
        array(SELECT a.absent_at
              FROM wfm.agent_absence a
              WHERE a.domain_id = $1
