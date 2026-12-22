@@ -144,6 +144,116 @@ func TestPauses(t *testing.T) {
 	}
 }
 
+// TestRules: a team of one keeps each rule between days and across midnight.
+func TestRules(t *testing.T) {
+	const night = 22 * 4 // 22:00
+
+	for name, c := range map[string]struct {
+		p    *planner.Problem
+		want []planner.Span
+	}{
+		// 09:00-18:00 two days running: twelve hours of rest, not twice the shift.
+		"rest": {team(2, planner.Window{Start: 540, End: 1080}, planner.Agent{Quota: 2, Template: []planner.Interval{{Start: 540, End: 1080}}},
+			planner.Span{From: 36, To: 72}, planner.Span{From: 96 + 36, To: 96 + 72}), []planner.Span{{From: 36, To: 72}, {From: 96 + 36, To: 96 + 72}}},
+		"the last night runs past the period": {team(1, planner.Window{}, planner.Agent{Quota: 1, Template: []planner.Interval{{Start: 1320, End: 360}}},
+			planner.Span{From: night, To: 96}), []planner.Span{{From: night, To: 96 + 24}}},
+		"nor into an absence after it": {team(1, planner.Window{}, planner.Agent{Quota: 1, Template: []planner.Interval{{Start: 1320, End: 360}}, Blocked: []bool{false, true}},
+			planner.Span{From: night, To: 96}), nil},
+		"nor into an absence inside it": {team(2, planner.Window{}, planner.Agent{Quota: 1, Template: []planner.Interval{{Start: 1320, End: 360}}, Blocked: []bool{false, true, false}},
+			planner.Span{From: night, To: 96}), nil},
+		"a flexible shift across midnight of a 24/7 calendar": {team(2, planner.Window{Start: 0, End: 1440}, planner.Agent{Quota: 1, Minutes: 480},
+			planner.Span{From: 80, To: 112}), []planner.Span{{From: 80, To: 112}}},
+		"not into a day that opens later": {team(2, planner.Window{Start: 480, End: 1440}, planner.Agent{Quota: 1, Minutes: 480},
+			planner.Span{From: 80, To: 112}), []planner.Span{{From: 64, To: 96}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shifts, err := planner.Plan(t.Context(), c.p)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if errs := validate(c.p, shifts); errs != nil {
+				t.Fatal(errs)
+			}
+
+			got := make([]planner.Span, 0, len(shifts))
+			for _, s := range shifts {
+				got = append(got, s.Span)
+			}
+
+			if !slices.Equal(got, c.want) {
+				t.Errorf("shifts %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestEven: four agents share the eight shifts a surplus team needs, two each.
+func TestEven(t *testing.T) {
+	p := team(4, planner.Window{Start: 540, End: 1020}, planner.Agent{Quota: 4, Template: []planner.Interval{{Start: 540, End: 1020}}})
+	p.Agents = append(p.Agents, p.Agents[0], p.Agents[0], p.Agents[0])
+
+	for d := range 4 {
+		for s := 96*d + 36; s < 96*d+68; s++ {
+			p.Demand[s] = 2
+		}
+	}
+
+	shifts, err := planner.Plan(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	per := make([]int, len(p.Agents))
+	for _, s := range shifts {
+		per[s.Agent]++
+	}
+
+	if !slices.Equal(per, []int{2, 2, 2, 2}) {
+		t.Errorf("shifts per agent %v, want two each", per)
+	}
+}
+
+// TestPausesRaise: four agents cover the forecast of four, but their hour off leaves it short; the fifth covers it.
+func TestPausesRaise(t *testing.T) {
+	p := team(1, planner.Window{}, planner.Agent{Quota: 1, Template: []planner.Interval{{Start: 480, End: 1020}}, Pauses: []int{60}})
+	for range 4 {
+		p.Agents = append(p.Agents, p.Agents[0])
+	}
+
+	for s := 32; s < 68; s++ {
+		p.Demand[s] = 4
+	}
+
+	shifts, err := planner.Plan(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(shifts) != 5 {
+		t.Errorf("%d shifts, want 5", len(shifts))
+	}
+}
+
+// team is one agent over days in UTC, every day with window w, 12 hours of rest and demand 1 in each of spans.
+func team(days int, w planner.Window, ag planner.Agent, spans ...planner.Span) *planner.Problem {
+	p := &planner.Problem{
+		Zone: time.UTC, First: time.Date(2027, 1, 4, 0, 0, 0, 0, time.UTC), Days: days, Demand: make([]int, 96*days),
+		Windows: make([]planner.Window, days), Agents: []planner.Agent{ag}, ShortWeight: 3, DailyRest: 720,
+	}
+	for d := range p.Windows {
+		p.Windows[d] = w
+	}
+
+	for _, s := range spans {
+		for t := s.From; t < s.To; t++ {
+			p.Demand[t] = 1
+		}
+	}
+
+	return p
+}
+
 func TestEmptyForecast(t *testing.T) {
 	p := load(t, "example-day")
 	p.Demand = make([]int, len(p.Demand))
@@ -178,7 +288,8 @@ func load(tb testing.TB, name string) *planner.Problem {
 }
 
 // random is a team of up to eight agents over up to a month around a clock change or not, with templates up to a day
-// long, flexible shifts, absences, busy spans, pause templates and the weekly rest on or off.
+// long, flexible shifts, round-the-clock days, absences up to the day after, busy spans, pause templates and the
+// rests on or off.
 func random(seed uint64) *planner.Problem {
 	rng := rand.New(rand.NewPCG(seed, 121))
 	zone := []string{"Europe/Kyiv", "UTC", "America/New_York", "America/Santiago"}[rng.IntN(4)]
@@ -189,7 +300,7 @@ func random(seed uint64) *planner.Problem {
 
 	p := &planner.Problem{
 		Zone: loc, First: first, Days: days, Demand: make([]int, slots), Windows: make([]planner.Window, days),
-		ShortWeight: 1 + rng.IntN(5), WeeklyRest: []int{0, 1440, 2520}[rng.IntN(3)],
+		ShortWeight: 1 + rng.IntN(5), DailyRest: []int{0, 660, 720}[rng.IntN(3)], WeeklyRest: []int{0, 1440, 2520}[rng.IntN(3)],
 	}
 	for h := range (slots + 3) / 4 {
 		v := rng.IntN(4)
@@ -199,7 +310,11 @@ func random(seed uint64) *planner.Problem {
 	}
 
 	for d := range p.Windows {
-		if rng.IntN(4) > 0 {
+		switch rng.IntN(4) {
+		case 0:
+		case 1:
+			p.Windows[d] = planner.Window{Start: 0, End: 1440}
+		default:
 			start := 60 * rng.IntN(12)
 			p.Windows[d] = planner.Window{Start: start, End: min(1440, start+60*(4+rng.IntN(12)))}
 		}
@@ -218,8 +333,8 @@ func random(seed uint64) *planner.Problem {
 		}
 
 		if rng.IntN(3) == 0 {
-			ag.Blocked = make([]bool, days)
-			ag.Blocked[rng.IntN(days)] = true
+			ag.Blocked = make([]bool, days+1)
+			ag.Blocked[rng.IntN(days+1)] = true
 		}
 
 		if rng.IntN(3) == 0 {
@@ -244,7 +359,7 @@ func cost(p *planner.Problem, shifts []planner.Shift) int {
 	cover := make([]int, len(p.Demand))
 
 	for _, s := range shifts {
-		for t := s.From; t < s.To; t++ {
+		for t := s.From; t < min(s.To, len(cover)); t++ {
 			cover[t]++
 		}
 	}
@@ -260,16 +375,15 @@ func cost(p *planner.Problem, shifts []planner.Shift) int {
 // validate lists every rule a plan breaks, from the problem's fields alone.
 func validate(p *planner.Problem, shifts []planner.Shift) []error {
 	slot := func(d, m int) int { return slotOf(p.Zone, p.First, d, m) }
-	slots := slot(p.Days, 0)
 
-	// allowed are the spans agent a may work starting on day d.
+	// allowed are the spans agent a may work starting on day d, before Blocked.
 	allowed := func(a, d int) []planner.Span {
 		ag := p.Agents[a]
 
 		var out []planner.Span
 
 		keep := func(from, to int) {
-			if from < to && to <= slots {
+			if from < to {
 				out = append(out, planner.Span{From: from, To: to})
 			}
 		}
@@ -293,7 +407,17 @@ func validate(p *planner.Problem, shifts []planner.Shift) []error {
 		}
 
 		if w := p.Windows[d]; w != (planner.Window{}) {
-			for m := w.Start; m+ag.Minutes <= w.End; m += 60 {
+			end := w.End // a day open till midnight goes on into the next if that opens at midnight, or past the period
+
+			switch {
+			case w.End < 1440:
+			case d+1 == p.Days:
+				end = 2880
+			case p.Windows[d+1].Start == 0:
+				end = 1440 + p.Windows[d+1].End
+			}
+
+			for m := w.Start; m < w.End && m+ag.Minutes <= end; m += 60 {
 				keep(slot(d, m), slot(d, m)+n)
 			}
 
@@ -324,7 +448,7 @@ func validate(p *planner.Problem, shifts []planner.Shift) []error {
 			x, y = y, x
 		}
 
-		return y.From < x.To+2*(x.To-x.From)
+		return y.From < x.To+p.DailyRest/15
 	}
 
 	r := p.WeeklyRest / 15
@@ -362,8 +486,10 @@ func validate(p *planner.Problem, shifts []planner.Shift) []error {
 			errs = append(errs, fmt.Errorf("not a candidate: %+v", s))
 		}
 
-		if b := p.Agents[s.Agent].Blocked; b != nil && b[s.Day] {
-			errs = append(errs, fmt.Errorf("blocked day: %+v", s))
+		for d, b := s.Day, p.Agents[s.Agent].Blocked; d < len(b) && slot(d, 0) < s.To; d++ {
+			if b[d] {
+				errs = append(errs, fmt.Errorf("on or into blocked day %d: %+v", d, s))
+			}
 		}
 
 		errs = append(errs, pauseErrs(p.Agents[s.Agent].Pauses, s)...)

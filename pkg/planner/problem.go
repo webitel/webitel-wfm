@@ -27,6 +27,8 @@ type Problem struct {
 
 	// ShortWeight is how many slots of overstaffing one slot of shortage is worth, >= 1.
 	ShortWeight int `json:"short_weight"`
+	// DailyRest is the least minutes between the end of an agent's shift and the start of their next.
+	DailyRest int `json:"daily_rest"`
 	// WeeklyRest is the least minutes of rest without a break that every calendar week gives an agent; 0 = none.
 	WeeklyRest int `json:"weekly_rest"`
 }
@@ -60,7 +62,7 @@ type Agent struct {
 	Minutes  int        `json:"minutes"`  // workday duration; 0 = not set
 	Quota    int        `json:"quota"`    // most days with a shift in the period
 	Template []Interval `json:"template"` // nil: a shift Minutes long, starting every hour inside the day's hours
-	Blocked  []bool     `json:"blocked"`  // per day: an absence or a shift in another active schedule; nil = none
+	Blocked  []bool     `json:"blocked"`  // per day and the day after: an absence or another active schedule's shift; nil = none
 	Busy     []Span     `json:"busy"`     // spans already taken, e.g. another schedule's night shift from the eve
 	Pauses   []int      `json:"pauses"`   // the pause template: minutes of each pause, in order
 }
@@ -102,6 +104,8 @@ func newGrid(p *Problem) (*grid, error) {
 		return nil, fmt.Errorf("windows for %d days, the period has %d", len(p.Windows), p.Days)
 	case p.ShortWeight < 1:
 		return nil, fmt.Errorf("short weight %d", p.ShortWeight)
+	case p.DailyRest < 0 || p.DailyRest%slotMinutes != 0 || p.DailyRest > 1440:
+		return nil, fmt.Errorf("daily rest %d", p.DailyRest)
 	case p.WeeklyRest < 0 || p.WeeklyRest%slotMinutes != 0 || p.WeeklyRest > 6*1440:
 		return nil, fmt.Errorf("weekly rest %d", p.WeeklyRest)
 	}
@@ -113,7 +117,7 @@ func newGrid(p *Problem) (*grid, error) {
 	}
 
 	for i, a := range p.Agents {
-		if a.Minutes < 0 || a.Minutes%slotMinutes != 0 || a.Minutes > 1440 || a.Quota < 0 || (a.Blocked != nil && len(a.Blocked) != p.Days) {
+		if a.Minutes < 0 || a.Minutes%slotMinutes != 0 || a.Minutes > 1440 || a.Quota < 0 || (a.Blocked != nil && len(a.Blocked) != p.Days+1) {
 			return nil, fmt.Errorf("agent %d: %+v", i, a)
 		}
 
@@ -160,14 +164,14 @@ func newGrid(p *Problem) (*grid, error) {
 	return g, nil
 }
 
-// apart reports whether one agent may work both x and y: the earlier one, by start, ends its rest before the other
-// starts. The rest lasts at least twice the shift, as the labor code asks.
+// apart reports whether one agent may work both x and y: the earlier one, by start, ends DailyRest before the other
+// starts.
 func (p *Problem) apart(x, y Span) bool {
 	if y.From < x.From {
 		x, y = y, x
 	}
 
-	return x.To+2*x.Len() <= y.From
+	return x.To+p.DailyRest/slotMinutes <= y.From
 }
 
 // weekOf is the index of the week holding slot t, t clamped into the period.
@@ -246,20 +250,33 @@ func (g *grid) at(d, m int) int {
 
 // candidates are the spans agent a may work when starting on day d, before the rules between shifts:
 //   - with a template, each interval as is; End <= Start ends on the next day;
-//   - without one, Minutes long, starting at the day's window start and every hour after, ending inside the window;
+//   - without one, Minutes long, starting at the day's window start and every hour after, ending inside the window; a
+//     window open till midnight runs on into the next day's if that opens at midnight, and past the period;
 //     a day without a window uses the hours its forecast is above zero;
 //   - neither a template nor Minutes: nothing.
 //
-// A span that ends after the period, or is empty in a clock change gap, is dropped.
+// A span may end after the period. One that starts on or runs into a Blocked day, or is empty in a clock change gap,
+// is dropped.
 func (g *grid) candidates(a, d int) []Span {
 	ag := g.Agents[a]
+	if ag.Blocked != nil && ag.Blocked[d] {
+		return nil
+	}
 
 	var out []Span
 
 	add := func(s Span) {
-		if s.From < s.To && s.To <= g.slots {
-			out = append(out, s)
+		if s.From >= s.To {
+			return
 		}
+
+		for e := d + 1; e < len(ag.Blocked) && g.at(e, 0) < s.To; e++ {
+			if ag.Blocked[e] {
+				return
+			}
+		}
+
+		out = append(out, s)
 	}
 
 	if ag.Template != nil {
@@ -300,7 +317,17 @@ func (g *grid) candidates(a, d int) []Span {
 		return out
 	}
 
-	for m := w.Start; m+ag.Minutes <= w.End; m += 60 {
+	end := w.End
+	if w.End == 1440 {
+		switch {
+		case d+1 == g.Days:
+			end += 1440
+		case g.Windows[d+1].Start == 0:
+			end += g.Windows[d+1].End
+		}
+	}
+
+	for m := w.Start; m < w.End && m+ag.Minutes <= end; m += 60 {
 		s := g.at(d, m)
 		add(Span{s, s + ag.Minutes/slotMinutes})
 	}

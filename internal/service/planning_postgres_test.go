@@ -45,7 +45,7 @@ VALUES (1, 1, 1, '2026-11-07', '2026-11-07 09:00+02', '2026-11-07 17:00+02');`
 func TestPlanningRunOnPostgres(t *testing.T) {
 	db, conn := newDB(t, planningRunSeed)
 	ctx := context.Background()
-	cfg := &config.Config{Service: config.Service{NodeID: "node"}, WeeklyRest: 42 * time.Hour, Forecast: config.Forecast{Timeout: 5 * time.Second}}
+	cfg := &config.Config{Service: config.Service{NodeID: "node"}, DailyRest: 12 * time.Hour, WeeklyRest: 42 * time.Hour, Forecast: config.Forecast{Timeout: 5 * time.Second}}
 	jobs := storage.NewJob(db)
 
 	if _, err := jobs.Enqueue(ctx, &model.Job{Kind: model.JobKindPlanning, DomainID: new(int64(1)), WorkingScheduleID: new(int64(1)), CreatedBy: new(int64(1))}); err != nil {
