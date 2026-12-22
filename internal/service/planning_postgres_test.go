@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,7 +13,8 @@ import (
 )
 
 // A draft week, Monday the 2nd to Sunday the 8th, of a Kyiv calendar working 09:00-18:00 on weekdays; the forecast
-// asks for two agents each of those hours. Agents 1, 2 and 3 work 8 hours; agent 1 has a manual shift on Saturday.
+// asks for two agents each of those hours. Agents 1, 2 and 3 work 8 hours with a pause of 15 minutes, a lunch hour and
+// 15 minutes again; agent 1 has a manual shift on Saturday.
 const planningRunSeed = `
 INSERT INTO directory.wbt_domain (dc, name) VALUES (1, 'domain');
 INSERT INTO directory.wbt_user (id, dc, name) VALUES (1, 1, 'user');
@@ -27,6 +29,8 @@ INSERT INTO flow.calendar_timezones (id, sys_name) VALUES (1, 'Europe/Kyiv');
 INSERT INTO flow.calendar (id, domain_id, name, timezone_id, accepts)
 VALUES (1, 1, 'calendar', 1, (SELECT array_agg(ROW (false, d, 540, 1080, false)::flow.calendar_accept_time) FROM generate_series(0, 4) d));
 INSERT INTO wfm.pause_template (id, domain_id, created_by, updated_by, name) VALUES (1, 1, 1, 1, 'pauses');
+INSERT INTO call_center.cc_pause_cause (id, domain_id, name) VALUES (1, 1, 'lunch');
+INSERT INTO wfm.pause_template_cause (domain_id, pause_template_id, pause_cause_id, duration) VALUES (1, 1, NULL, 15), (1, 1, 1, 60), (1, 1, NULL, 15);
 INSERT INTO wfm.working_condition (id, domain_id, created_by, updated_by, name, pause_template_id, workday_hours, workdays_per_month)
 VALUES (1, 1, 1, 1, 'full time', 1, 8, 22);
 INSERT INTO wfm.agent_working_conditions (domain_id, updated_by, agent_id, working_condition_id) VALUES (1, 1, 1, 1), (1, 1, 2, 1), (1, 1, 3, 1);
@@ -36,7 +40,8 @@ INSERT INTO wfm.working_schedule_agent (id, domain_id, working_schedule_id, agen
 INSERT INTO wfm.agent_working_schedule (domain_id, created_by, working_schedule_agent_id, schedule_at, start_at, end_at)
 VALUES (1, 1, 1, '2026-11-07', '2026-11-07 09:00+02', '2026-11-07 17:00+02');`
 
-// The job reads the schedule and the forecast, plans and writes the planner's shifts over the manual one.
+// The job reads the schedule and the forecast, plans and writes the planner's shifts with their pauses over the manual
+// one.
 func TestPlanningRunOnPostgres(t *testing.T) {
 	db, conn := newDB(t, planningRunSeed)
 	ctx := context.Background()
@@ -59,7 +64,11 @@ func TestPlanningRunOnPostgres(t *testing.T) {
 
 	kyiv, _ := time.LoadLocation("Europe/Kyiv")
 
-	rows, err := conn.Query(ctx, `SELECT wsa.agent_id, aws.schedule_at, aws.start_at, aws.end_at, aws.source, aws.planning_job_id
+	rows, err := conn.Query(ctx, `SELECT wsa.agent_id, aws.schedule_at, aws.start_at, aws.end_at, aws.source, aws.planning_job_id,
+       array(SELECT extract(epoch FROM p.end_at - p.start_at)::bigint / 60 FROM wfm.agent_working_schedule_pause p
+             WHERE p.agent_working_schedule_id = aws.id ORDER BY p.start_at),
+       array(SELECT coalesce(p.pause_cause_id, 0) FROM wfm.agent_working_schedule_pause p
+             WHERE p.agent_working_schedule_id = aws.id ORDER BY p.start_at)
 FROM wfm.agent_working_schedule aws
          INNER JOIN wfm.working_schedule_agent wsa ON wsa.id = aws.working_schedule_agent_id`)
 	if err != nil {
@@ -79,15 +88,18 @@ FROM wfm.agent_working_schedule aws
 			date        time.Time
 			start, end  time.Time
 			source      int16
+			pauses      []int64 // minutes
+			causes      []int64
 		)
-		if err := rows.Scan(&agent, &date, &start, &end, &source, &job2); err != nil {
+		if err := rows.Scan(&agent, &date, &start, &end, &source, &job2, &pauses, &causes); err != nil {
 			t.Fatal(err)
 		}
 
 		start, end = start.In(kyiv), end.In(kyiv)
 		if source != 2 || job2 != job.ID || end.Sub(start) != 8*time.Hour || start.Hour() < 9 || end.Hour() > 18 ||
-			start.Weekday() == time.Saturday || start.Weekday() == time.Sunday || seen[day{agent, date}] {
-			t.Errorf("shift of agent %d on %s: %s-%s, source %d, job %d", agent, date.Format("01-02"), start, end, source, job2)
+			start.Weekday() == time.Saturday || start.Weekday() == time.Sunday || seen[day{agent, date}] ||
+			!slices.Equal(pauses, []int64{15, 60, 15}) || !slices.Equal(causes, []int64{0, 1, 0}) {
+			t.Errorf("shift of agent %d on %s: %s-%s, source %d, job %d, pauses %v of causes %v", agent, date.Format("01-02"), start, end, source, job2, pauses, causes)
 		}
 
 		seen[day{agent, date}] = true

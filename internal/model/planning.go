@@ -19,12 +19,13 @@ type PlanningInput struct {
 
 // PlanningAgent is an active agent of the schedule with their working conditions.
 type PlanningAgent struct {
-	ID               int64               `db:"id"`
-	WorkdayHours     *float64            `db:"workday_hours"`
-	WorkdaysPerMonth *int32              `db:"workdays_per_month"`
-	Template         []ShiftTemplateTime `db:"template"`
-	Absences         []time.Time         `db:"absences"`
-	Busy             []BusyShift         `db:"busy"`
+	ID               int64                `db:"id"`
+	WorkdayHours     *float64             `db:"workday_hours"`
+	WorkdaysPerMonth *int32               `db:"workdays_per_month"`
+	Template         []ShiftTemplateTime  `db:"template"`
+	Pauses           []PauseTemplateCause `db:"pauses"` // the agent's own pause template, else their working condition's
+	Absences         []time.Time          `db:"absences"`
+	Busy             []BusyShift          `db:"busy"`
 }
 
 // BusyShift is the agent's shift in another active schedule; its working date is taken there.

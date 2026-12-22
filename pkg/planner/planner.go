@@ -17,7 +17,7 @@ var ErrEmptyForecast = errors.New("the forecast is empty for the whole period")
 // It is simulated annealing from no shifts: random moves, each kept if it does not raise the cost, and a worse one
 // with a chance that falls as the walk cools. The budget is moves, not time, and the seed is fixed, so a problem
 // always gets the same plan. A done ctx stops it with ctx.Err(). It only reads p, so goroutines may plan one Problem
-// at once.
+// at once. The pauses come last, over the shifts it placed.
 func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 	g, err := newGrid(p)
 	if err != nil {
@@ -183,7 +183,69 @@ func Plan(ctx context.Context, p *Problem) ([]Shift, error) {
 		}
 	}
 
+	g.pause(out, def)
+
 	return out, nil
+}
+
+// pause places the template pauses of every shift in order, each starting on a slot: an hour or more after the shift
+// starts, two hours or more after the pause before, ending an hour or more before the shift ends. Of those slots it
+// takes the one where taking the agent off costs least, so pauses go first where the plan overstaffs, then where the
+// forecast is lowest. Only a pause covering a whole slot takes the agent off it. A shift too short for the whole
+// template gets the first pauses that fit. def is demand minus cover per slot.
+func (g *grid) pause(shifts []Shift, def []int) {
+	const hour = 60 / slotMinutes
+
+	touched := func(m int) int { return (m + slotMinutes - 1) / slotMinutes } // slots m minutes from a slot start touch
+
+	for k, s := range shifts {
+		minutes := g.Agents[s.Agent].Pauses
+
+		// last[i] is the latest start of pause i that leaves room for the rest of the first n.
+		n, last := len(minutes), make([]int, len(minutes))
+		for ; n > 0; n-- {
+			last[n-1] = s.To - hour - touched(minutes[n-1])
+			for i := n - 2; i >= 0; i-- {
+				last[i] = last[i+1] - touched(minutes[i]+2*60)
+			}
+
+			if last[0] >= s.From+hour {
+				break
+			}
+		}
+
+		for i, at := 0, s.From+hour; i < n; i++ {
+			whole := minutes[i] / slotMinutes
+			best, least, low := at, math.MaxInt, math.MaxInt
+
+			for t := at; t <= last[i]; t++ {
+				cost, load := 0, 0
+
+				for u := t; u < t+whole; u++ {
+					if def[u] >= 0 {
+						cost += g.ShortWeight
+					} else {
+						cost--
+					}
+				}
+
+				for u := t; u < t+touched(minutes[i]); u++ {
+					load += g.Demand[u]
+				}
+
+				if cost < least || cost == least && load < low {
+					best, least, low = t, cost, load
+				}
+			}
+
+			for u := best; u < best+whole; u++ {
+				def[u]++
+			}
+
+			shifts[k].Pauses = append(shifts[k].Pauses, best)
+			at = best + touched(minutes[i]+2*60)
+		}
+	}
 }
 
 // fits reports whether agent a may add c on day d to their shifts in plan: rest from Busy and from every shift, and

@@ -38,6 +38,13 @@ SELECT wsa.agent_id                AS id,
        wc.workday_hours,
        wc.workdays_per_month,
        coalesce(st.times, '[]')    AS template,
+       coalesce((SELECT jsonb_agg(jsonb_build_object('duration', ptc.duration, 'cause',
+                                                     CASE WHEN ptc.pause_cause_id IS NOT NULL THEN jsonb_build_object('id', ptc.pause_cause_id) END)
+                                  ORDER BY ptc.id)
+                 FROM wfm.pause_template_cause ptc
+                 WHERE ptc.domain_id = $1
+                   AND ptc.pause_template_id = coalesce(awc.pause_template_id, wc.pause_template_id)
+                   AND ptc.duration > 0), '[]') AS pauses,
        array(SELECT a.absent_at
              FROM wfm.agent_absence a
              WHERE a.domain_id = $1
