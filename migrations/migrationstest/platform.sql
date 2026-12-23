@@ -14,6 +14,8 @@ CREATE TABLE call_center.cc_agent (id BIGINT PRIMARY KEY, domain_id BIGINT NOT N
 CREATE TABLE call_center.cc_team (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, forecast_calculation_id BIGINT, UNIQUE (domain_id, id));
 CREATE TABLE call_center.cc_skill (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, UNIQUE (domain_id, id));
 CREATE TABLE call_center.cc_pause_cause (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, name TEXT, UNIQUE (domain_id, id));
+CREATE TABLE call_center.cc_queue (id BIGINT PRIMARY KEY, domain_id BIGINT NOT NULL, team_id BIGINT);
+CREATE TABLE call_center.cc_calls_history (domain_id BIGINT NOT NULL, direction VARCHAR, parent_id UUID, queue_id INTEGER, created_at TIMESTAMPTZ NOT NULL);
 
 CREATE FUNCTION call_center.cc_get_lookup(_id BIGINT, _name CHARACTER VARYING) RETURNS JSONB
     LANGUAGE plpgsql IMMUTABLE AS
