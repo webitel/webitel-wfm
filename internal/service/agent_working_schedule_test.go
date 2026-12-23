@@ -77,7 +77,7 @@ func TestSearchAgentsWorkingScheduleFilterMatchingNoAgent(t *testing.T) {
 		holidays: []*model.Holiday{{Name: "holiday"}},
 	}
 
-	svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, newEngine(t, &fakeEngine{}))
+	svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, newEngine(t, &fakeEngine{}), nil)
 
 	out, err := svc.SearchAgentsWorkingSchedule(ctx, user, &model.AgentWorkingScheduleSearch{
 		WorkingScheduleID: 7,
@@ -103,7 +103,7 @@ func TestSearchAgentsWorkingScheduleParallelReads(t *testing.T) {
 	ctx, user := signedIn()
 	shifts := &shiftStore{agents: []*model.AgentWorkingSchedule{{}}, holidays: []*model.Holiday{{}}}
 
-	svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil)
+	svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil, nil)
 	for range 20 {
 		if _, err := svc.SearchAgentsWorkingSchedule(ctx, user, &model.AgentWorkingScheduleSearch{
 			WorkingScheduleID: 7,
@@ -131,7 +131,7 @@ func TestSearchAgentsWorkingScheduleWithoutPeriod(t *testing.T) {
 			ctx, user := signedIn()
 			shifts := &shiftStore{}
 
-			svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil)
+			svc := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil, nil)
 			if _, err := svc.SearchAgentsWorkingSchedule(ctx, user, &model.AgentWorkingScheduleSearch{
 				WorkingScheduleID: 7,
 				SearchItem:        model.SearchItem{Date: tc.date},
@@ -160,7 +160,7 @@ func TestSearchAgentsWorkingSchedulePage(t *testing.T) {
 		{Agent: model.LookupItem{ID: 11}, Total: 5},
 	}}
 
-	out, err := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil).SearchAgentsWorkingSchedule(ctx, user, &model.AgentWorkingScheduleSearch{
+	out, err := NewAgentWorkingSchedule(shifts, scheduleStore{}, nil, nil).SearchAgentsWorkingSchedule(ctx, user, &model.AgentWorkingScheduleSearch{
 		WorkingScheduleID: 7,
 		SearchItem:        model.SearchItem{Date: &model.FilterBetween{}, Size: 1},
 	})
@@ -193,7 +193,7 @@ func TestCreateAgentsWorkingScheduleShifts(t *testing.T) {
 	}
 
 	store := &templateStore{}
-	svc := NewAgentWorkingSchedule(store, nil, nil)
+	svc := NewAgentWorkingSchedule(store, nil, nil, nil)
 
 	if _, _, err := svc.CreateAgentsWorkingScheduleShifts(ctx, user, 7, month(3, 1, 3, 2)); err != nil {
 		t.Fatal(err)

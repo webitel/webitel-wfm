@@ -65,7 +65,7 @@ func TestUpdateWorkingScheduleRefusesAStaleVersion(t *testing.T) {
 				Ver:          1,
 			}
 
-			_, err := NewWorkingSchedule(store, nil, nil).UpdateWorkingSchedule(ctx, user, in)
+			_, err := NewWorkingSchedule(store, nil, nil, nil).UpdateWorkingSchedule(ctx, user, in)
 			if !errors.Is(err, storage.ErrWorkingScheduleVersionConflict) {
 				t.Errorf("err = %v, want %v", err, storage.ErrWorkingScheduleVersionConflict)
 			}
@@ -113,7 +113,7 @@ func readWorkingScheduleForecast(t *testing.T, rows ...*model.ForecastCalculatio
 	}
 
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team", ForecastCalculation: &enginepb.Lookup{Id: 3}}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: rows}, nil))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: rows}, nil), nil)
 
 	return svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{})
 }
@@ -127,7 +127,7 @@ func (s *versionedStore) DeactivatedAgents(context.Context, int64, []int64) ([]i
 // A header without a team, a calendar or dates is refused before engine or the storage is asked.
 func TestWorkingScheduleHeaderIsValidatedFirst(t *testing.T) {
 	ctx, user := signedIn()
-	svc := NewWorkingSchedule(&versionedStore{state: model.WorkingScheduleStateDraft}, nil, nil)
+	svc := NewWorkingSchedule(&versionedStore{state: model.WorkingScheduleStateDraft}, nil, nil, nil)
 	in := &model.WorkingSchedule{DomainRecord: model.DomainRecord{ID: 7}, Calendar: model.LookupItem{ID: 6}, Ver: 2}
 
 	if _, err := svc.CreateWorkingSchedule(ctx, user, in); !errors.Is(err, model.ErrWorkingScheduleHeader) {
@@ -169,7 +169,7 @@ func TestUpdateWorkingScheduleTakesTheNewTeamsAgents(t *testing.T) {
 				Ver:          2,
 			}
 
-			out, err := NewWorkingSchedule(&versionedStore{state: model.WorkingScheduleStateDraft}, eng, nil).UpdateWorkingSchedule(ctx, user, in)
+			out, err := NewWorkingSchedule(&versionedStore{state: model.WorkingScheduleStateDraft}, eng, nil, nil).UpdateWorkingSchedule(ctx, user, in)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -212,7 +212,7 @@ func TestReadWorkingScheduleForecastWithoutCalculation(t *testing.T) {
 
 	agents := int32(4)
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team"}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: []*model.ForecastCalculationResult{forecastRow(&agents)}}, nil))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{rows: []*model.ForecastCalculationResult{forecastRow(&agents)}}, nil), nil)
 
 	if out, err := svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{}); err != nil || len(out) > 0 {
 		t.Errorf("forecast = %v, %v; want no hours", out, err)
@@ -230,7 +230,7 @@ func TestPlanWorkingScheduleWithoutCalculation(t *testing.T) {
 
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team"}})
 
-	_, err = NewWorkingSchedule(scheduleStore{}, eng, nil).PlanWorkingSchedule(ctx, read, 1)
+	_, err = NewWorkingSchedule(scheduleStore{}, eng, nil, nil).PlanWorkingSchedule(ctx, read, 1)
 	if !errors.Is(err, ErrEmptyForecastCalculation) || errors.Value(err, "team") != "team" {
 		t.Errorf("err = %v, want %v for team", err, ErrEmptyForecastCalculation)
 	}
@@ -249,7 +249,7 @@ func TestReadWorkingScheduleForecastDefaultPeriod(t *testing.T) {
 	var got model.FilterBetween
 
 	eng := newEngine(t, &fakeEngine{team: &enginepb.AgentTeam{Id: 5, Name: "team", ForecastCalculation: &enginepb.Lookup{Id: 3}}})
-	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{period: &got}, nil))
+	svc := NewWorkingSchedule(scheduleStore{}, eng, NewForecastCalculation(forecastStore{period: &got}, nil), nil)
 
 	if _, err := svc.ReadWorkingScheduleForecast(ctx, read, &model.FilterBetween{}); err != nil {
 		t.Fatal(err)

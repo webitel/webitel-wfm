@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/webitel/webitel-go-kit/infra/webitel/logger"
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/infra/webitel/engine"
@@ -49,13 +50,15 @@ type WorkingSchedule struct {
 
 	engine   *engine.Client
 	forecast ForecastCalculationManager
+	audit    *Audit
 }
 
-func NewWorkingSchedule(storage storage.WorkingScheduleManager, engine *engine.Client, forecast ForecastCalculationManager) *WorkingSchedule {
+func NewWorkingSchedule(storage storage.WorkingScheduleManager, engine *engine.Client, forecast ForecastCalculationManager, audit *Audit) *WorkingSchedule {
 	return &WorkingSchedule{
 		storage:  storage,
 		engine:   engine,
 		forecast: forecast,
+		audit:    audit,
 	}
 }
 
@@ -75,6 +78,8 @@ func (w *WorkingSchedule) CreateWorkingSchedule(ctx context.Context, user *model
 	if err != nil {
 		return nil, err
 	}
+
+	w.audit.publish(ctx, user, auditSchedules, logger.CreateAction, scheduleRecord(out.ID, out))
 
 	return out, nil
 }
@@ -249,14 +254,24 @@ func (w *WorkingSchedule) UpdateWorkingSchedule(ctx context.Context, user *model
 		return nil, err
 	}
 
+	w.audit.publish(ctx, user, auditSchedules, logger.UpdateAction, scheduleRecord(out.ID, out))
+
 	return out, nil
 }
 
 func (w *WorkingSchedule) DeleteWorkingSchedule(ctx context.Context, read *options.Read) (int64, error) {
+	// The change log keeps the last state of what is deleted.
+	last, err := w.storage.ReadWorkingSchedule(ctx, read)
+	if err != nil {
+		return 0, err
+	}
+
 	out, err := w.storage.DeleteWorkingSchedule(ctx, read)
 	if err != nil {
 		return 0, err
 	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.DeleteAction, scheduleRecord(read.ID(), last))
 
 	return out, nil
 }
@@ -283,6 +298,8 @@ func (w *WorkingSchedule) UpdateWorkingScheduleAddAgents(ctx context.Context, re
 		return nil, err
 	}
 
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.CreateAction, agentRecords(read.ID(), out, agentIDs)...)
+
 	return out, nil
 }
 
@@ -291,7 +308,18 @@ func (w *WorkingSchedule) UpdateWorkingScheduleRemoveAgents(ctx context.Context,
 		return err
 	}
 
-	return w.storage.UpdateWorkingScheduleRemoveAgents(ctx, read, agentIDs)
+	before, err := w.storage.ReadWorkingSchedule(ctx, read)
+	if err != nil {
+		return err
+	}
+
+	if err := w.storage.UpdateWorkingScheduleRemoveAgents(ctx, read, agentIDs); err != nil {
+		return err
+	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.DeleteAction, agentRecords(read.ID(), before.Agents, agentIDs)...)
+
+	return nil
 }
 
 // allowedAgents refuses unless the user has read access to every agent; the ids are unique.
@@ -309,11 +337,25 @@ func (w *WorkingSchedule) allowedAgents(ctx context.Context, agentIDs []int64) e
 }
 
 func (w *WorkingSchedule) UpdateWorkingScheduleBlockOutsideActivity(ctx context.Context, read *options.Read, ver int32, block bool) (*model.WorkingSchedule, error) {
-	return w.storage.UpdateWorkingScheduleBlockOutsideActivity(ctx, read, ver, block)
+	out, err := w.storage.UpdateWorkingScheduleBlockOutsideActivity(ctx, read, ver, block)
+	if err != nil {
+		return nil, err
+	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.UpdateAction, scheduleRecord(out.ID, out))
+
+	return out, nil
 }
 
 func (w *WorkingSchedule) UpdateWorkingScheduleState(ctx context.Context, read *options.Read, ver int32, state model.WorkingScheduleState, fillDaysOff *bool) (*model.WorkingSchedule, int32, error) {
-	return w.storage.UpdateWorkingScheduleState(ctx, read, ver, state, fillDaysOff)
+	out, filled, err := w.storage.UpdateWorkingScheduleState(ctx, read, ver, state, fillDaysOff)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.UpdateAction, scheduleRecord(out.ID, out))
+
+	return out, filled, nil
 }
 
 func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, read *options.Read, ver int32) (*model.PlanningJob, error) {
@@ -331,9 +373,23 @@ func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, read *options
 		return nil, errors.Wrap(ErrEmptyForecastCalculation, errors.WithValue("team", team.GetName()))
 	}
 
-	return w.storage.PlanWorkingSchedule(ctx, read, ver)
+	job, err := w.storage.PlanWorkingSchedule(ctx, read, ver)
+	if err != nil {
+		return nil, err
+	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.CreateAction, scheduleItemRecord(read.ID(), "planning", job.ID, job))
+
+	return job, nil
 }
 
 func (w *WorkingSchedule) CancelWorkingSchedulePlanning(ctx context.Context, read *options.Read) (*model.PlanningJob, error) {
-	return w.storage.CancelWorkingSchedulePlanning(ctx, read)
+	job, err := w.storage.CancelWorkingSchedulePlanning(ctx, read)
+	if err != nil {
+		return nil, err
+	}
+
+	w.audit.publish(ctx, read.User(), auditSchedules, logger.UpdateAction, scheduleItemRecord(read.ID(), "planning", job.ID, job))
+
+	return job, nil
 }

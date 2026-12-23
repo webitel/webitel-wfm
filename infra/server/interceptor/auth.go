@@ -64,6 +64,7 @@ func AuthUnaryServerInterceptor(authcli auth.Manager) grpc.UnaryServerIntercepto
 
 		s := &model.SignedInUser{
 			Token:    session.Token,
+			IP:       clientIP(ctx),
 			DomainID: session.DomainID,
 			ID:       session.UserID,
 			Object:   objClass,

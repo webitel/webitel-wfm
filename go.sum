@@ -6,10 +6,6 @@ buf.build/gen/go/webitel/engine/grpc/go v1.6.2-20260514114320-059aef6effba.1 h1:
 buf.build/gen/go/webitel/engine/grpc/go v1.6.2-20260514114320-059aef6effba.1/go.mod h1:dFCfxu3HkOqCKHLIniKkLSlz26B4sPw0SZyYQTJ8HjU=
 buf.build/gen/go/webitel/engine/protocolbuffers/go v1.36.12-20260514114320-059aef6effba.2 h1:H0KjpvYlZlU5chQc66DkkuZG7e1hLnEPoIN6JKqhdRc=
 buf.build/gen/go/webitel/engine/protocolbuffers/go v1.36.12-20260514114320-059aef6effba.2/go.mod h1:TKZOh+xXOPYwDL6j2yEs8QlHinSBV9BJrlr4znKFsHo=
-buf.build/gen/go/webitel/logger/grpc/go v1.6.2-20260416145218-c8c0564a5ed9.1 h1:WPlny470tUtvUoQr0wTU90E0xhv1Aj7hlWTEs50bFpY=
-buf.build/gen/go/webitel/logger/grpc/go v1.6.2-20260416145218-c8c0564a5ed9.1/go.mod h1:yzYe9A+Tap9vcpcbWEajViZ/hfi1g8ZkEa7vBo7cXlg=
-buf.build/gen/go/webitel/logger/protocolbuffers/go v1.36.12-20260416145218-c8c0564a5ed9.2 h1:T9c1knqwKfHrN7oWGFILcdemJSpm537aRe4IrxGMeDg=
-buf.build/gen/go/webitel/logger/protocolbuffers/go v1.36.12-20260416145218-c8c0564a5ed9.2/go.mod h1:UmGCPINGNBILO7u/LPMcB3MI+v11BW1Ob/fJHAKv/nM=
 buf.build/gen/go/webitel/webitel-go/grpc/go v1.6.2-20260528093848-00aedb783a79.1 h1:nd/Ghn1eImZy29ViKxcSV6DZXRYCxkVickAP+8CdYtQ=
 buf.build/gen/go/webitel/webitel-go/grpc/go v1.6.2-20260528093848-00aedb783a79.1/go.mod h1:AIEfyaS5hJnWatyDxa1Y0CmNYBjrmY3TiVtuxIIsNrc=
 buf.build/gen/go/webitel/webitel-go/protocolbuffers/go v1.36.12-20260528093848-00aedb783a79.1 h1:06RVYodxbj1hyhFKn9NYJWfKzNCyJSFBGQHCbcPhd5g=
@@ -307,6 +303,8 @@ github.com/webitel/webitel-go-kit/infra/pubsub/rabbitmq v0.0.0-20260901092450-f7
 github.com/webitel/webitel-go-kit/infra/pubsub/rabbitmq v0.0.0-20260901092450-f7cbb06aceb5/go.mod h1:bPIqEVkt3pJFB/KqfEOBlZV6SlOOC1wusg6BQYcD1Wk=
 github.com/webitel/webitel-go-kit/infra/transport v0.0.0-20260901092450-f7cbb06aceb5 h1:p0/G+oaAGCm/i9ZmfKWNK11bzG6ialyFr6EAHQLYPI4=
 github.com/webitel/webitel-go-kit/infra/transport v0.0.0-20260901092450-f7cbb06aceb5/go.mod h1:pDNLCygkIoDlz0m9pj9p9961FqtNqINLXJq1vtUDs2k=
+github.com/webitel/webitel-go-kit/infra/webitel/logger v0.1.0 h1://gsxM5lekxV3Ie+YClxuYLZfEk49UueQjBRcrxz8EI=
+github.com/webitel/webitel-go-kit/infra/webitel/logger v0.1.0/go.mod h1:KdrRhPw4SryjnSc7qFa0swgoMGyBiAtkUG6jJPCLfus=
 github.com/webitel/webitel-go-kit/pkg/errors v0.2.0 h1:VKR8Hk1e/9QhTvL6+8iidx5vEG8qhJ8rbSWELR5EG00=
 github.com/webitel/webitel-go-kit/pkg/errors v0.2.0/go.mod h1:v6cQFLuiwx6vHJuRo+TNi7qMEg3iymI1isoG0eKLW1E=
 github.com/webitel/webitel-go-kit/pkg/etag v0.3.1-0.20261125100654-bf93e50f9f7e h1:+d1mWIbEh+p2oupEnbT75h7ASRoI5VNDMt0hXgsdPfs=

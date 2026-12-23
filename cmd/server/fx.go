@@ -4,11 +4,11 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/webitel/webitel-go-kit/infra/discovery/consul"
+	"github.com/webitel/webitel-go-kit/infra/webitel/logger"
 
 	"github.com/webitel/webitel-wfm/config"
 	"github.com/webitel/webitel-wfm/infra/leader"
 	grpcsrv "github.com/webitel/webitel-wfm/infra/server/grpc"
-	"github.com/webitel/webitel-wfm/infra/webitel/logger"
 	"github.com/webitel/webitel-wfm/internal/handler"
 	"github.com/webitel/webitel-wfm/internal/service"
 	"github.com/webitel/webitel-wfm/internal/storage"
@@ -32,10 +32,8 @@ func MainModule(cfg *config.Config) fx.Option {
 			ProvideForecastStorage,
 			ProvideAuth,
 			ProvideEngine,
-			ProvideLoggerClient,
-			ProvidePublisher,
-			func(c *logger.Client) *logger.ConfigService { return c.ConfigService },
-			logger.NewAudit,
+			fx.Annotate(ProvidePublisher, fx.As(new(logger.Publisher))),
+			logger.New,
 		),
 
 		storage.Module,

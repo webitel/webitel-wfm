@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestPlanningRunOnPostgres(t *testing.T) {
 	cfg := &config.Config{Service: config.Service{NodeID: "node"}, DailyRest: 12 * time.Hour, WeeklyRest: 42 * time.Hour, Forecast: config.Forecast{Timeout: 5 * time.Second}}
 	jobs := storage.NewJob(db)
 
-	if _, err := jobs.Enqueue(ctx, &model.Job{Kind: model.JobKindPlanning, DomainID: new(int64(1)), WorkingScheduleID: new(int64(1)), CreatedBy: new(int64(1))}); err != nil {
+	if _, err := jobs.Enqueue(ctx, &model.Job{Kind: model.JobKindPlanning, DomainID: new(int64(1)), WorkingScheduleID: new(int64(1)), CreatedBy: new(int64(1)), CreatedIP: new("10.0.0.1")}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,9 +58,16 @@ func TestPlanningRunOnPostgres(t *testing.T) {
 		t.Fatalf("claim: %v, %v", job, err)
 	}
 
-	p := NewPlanning(storage.NewPlanning(db), NewForecastCalculation(storage.NewForecastCalculation(db, db, cfg), nil), cfg)
+	pub := &fakePublisher{}
+
+	p := NewPlanning(storage.NewPlanning(db), NewForecastCalculation(storage.NewForecastCalculation(db, db, cfg), nil), cfg, newTestAudit(t, pub))
 	if err := p.Run(ctx, job); err != nil {
 		t.Fatal(err)
+	}
+
+	// The result is logged as the one who started the job, from where they started it.
+	if got, want := recordIDs(checkMessage(t, pub, "logger.1.working_schedules", "update")), fmt.Sprintf("1/planning/%d+", job.ID); !slices.Equal(got, []string{want}) {
+		t.Errorf("records = %v, want %s", got, want)
 	}
 
 	kyiv, _ := time.LoadLocation("Europe/Kyiv")

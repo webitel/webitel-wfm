@@ -24,7 +24,6 @@ import (
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
 	"github.com/webitel/webitel-wfm/infra/webitel/auth"
 	"github.com/webitel/webitel-wfm/infra/webitel/engine"
-	"github.com/webitel/webitel-wfm/infra/webitel/logger"
 	"github.com/webitel/webitel-wfm/internal/model"
 
 	// Drivers register themselves on import: the consul discovery provider (with
@@ -184,17 +183,6 @@ func ProvideAuth(lc fx.Lifecycle, d discovery.DiscoveryProvider, h *health.Regis
 
 func ProvideEngine(lc fx.Lifecycle, d discovery.DiscoveryProvider) (*engine.Client, error) {
 	cli, err := engine.New(d)
-	if err != nil {
-		return nil, err
-	}
-
-	lc.Append(fx.Hook{OnStop: func(context.Context) error { return cli.Close() }})
-
-	return cli, nil
-}
-
-func ProvideLoggerClient(lc fx.Lifecycle, d discovery.DiscoveryProvider) (*logger.Client, error) {
-	cli, err := logger.New(d)
 	if err != nil {
 		return nil, err
 	}

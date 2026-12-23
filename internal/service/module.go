@@ -8,6 +8,7 @@ import (
 
 var Module = fx.Module("service",
 	fx.Provide(
+		NewAudit,
 		fx.Annotate(NewPauseTemplate, fx.As(new(PauseTemplateManager))),
 		fx.Annotate(NewShiftTemplate, fx.As(new(ShiftTemplateManager))),
 		fx.Annotate(NewWorkingCondition, fx.As(new(WorkingConditionManager))),

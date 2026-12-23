@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/webitel/webitel-go-kit/infra/webitel/logger"
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/config"
@@ -32,10 +33,11 @@ type Planning struct {
 	owner      string
 	dailyRest  time.Duration
 	weeklyRest time.Duration
+	audit      *Audit
 }
 
-func NewPlanning(storage storage.PlanningManager, forecast ForecastCalculationManager, cfg *config.Config) *Planning {
-	return &Planning{storage: storage, forecast: forecast, owner: cfg.Service.NodeID, dailyRest: cfg.DailyRest, weeklyRest: cfg.WeeklyRest}
+func NewPlanning(storage storage.PlanningManager, forecast ForecastCalculationManager, cfg *config.Config, audit *Audit) *Planning {
+	return &Planning{storage: storage, forecast: forecast, owner: cfg.Service.NodeID, dailyRest: cfg.DailyRest, weeklyRest: cfg.WeeklyRest, audit: audit}
 }
 
 func (*Planning) Kind() model.JobKind { return model.JobKindPlanning }
@@ -44,6 +46,10 @@ func (p *Planning) Run(ctx context.Context, job *model.Job) error {
 	user := &model.SignedInUser{DomainID: *job.DomainID}
 	if job.CreatedBy != nil {
 		user.ID = *job.CreatedBy
+	}
+
+	if job.CreatedIP != nil {
+		user.IP = *job.CreatedIP
 	}
 
 	in, err := p.storage.PlanningInput(ctx, user.DomainID, *job.WorkingScheduleID)
@@ -97,7 +103,14 @@ func (p *Planning) Run(ctx context.Context, job *model.Job) error {
 		shifts = append(shifts, shift)
 	}
 
-	return p.storage.WritePlanning(ctx, p.owner, job, user, shifts)
+	if err := p.storage.WritePlanning(ctx, p.owner, job, user, shifts); err != nil {
+		return err
+	}
+
+	p.audit.publish(ctx, user, auditSchedules, logger.UpdateAction,
+		scheduleItemRecord(*job.WorkingScheduleID, "planning", job.ID, map[string]any{"state": model.JobStateDone, "shifts": len(shifts)}))
+
+	return nil
 }
 
 // planningProblem is the schedule as the planner takes it: the forecast hour by hour, the calendar's hours by day and

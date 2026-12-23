@@ -29,7 +29,7 @@ func (s *agentsStore) UpdateWorkingScheduleAddAgents(_ context.Context, _ *optio
 func TestAddAgentsMatchesEachAgentOnce(t *testing.T) {
 	ctx, _ := signedIn()
 	store := &agentsStore{}
-	svc := NewWorkingSchedule(store, newEngine(t, &fakeEngine{agents: []int64{3, 7}}), nil)
+	svc := NewWorkingSchedule(store, newEngine(t, &fakeEngine{agents: []int64{3, 7}}), nil, nil)
 
 	read, err := options.NewRead(ctx, options.WithID(1))
 	if err != nil {

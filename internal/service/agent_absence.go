@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/webitel/webitel-go-kit/infra/webitel/logger"
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/infra/webitel/engine"
-	"github.com/webitel/webitel-wfm/infra/webitel/logger"
 	"github.com/webitel/webitel-wfm/internal/model"
 	"github.com/webitel/webitel-wfm/internal/storage"
 	"github.com/webitel/webitel-wfm/pkg/compare"
@@ -29,11 +29,11 @@ type AgentAbsenceManager interface {
 
 type AgentAbsence struct {
 	storage storage.AgentAbsenceManager
-	audit   *logger.Audit
+	audit   *Audit
 	engine  *engine.Client
 }
 
-func NewAgentAbsence(storage storage.AgentAbsenceManager, audit *logger.Audit, engine *engine.Client) *AgentAbsence {
+func NewAgentAbsence(storage storage.AgentAbsenceManager, audit *Audit, engine *engine.Client) *AgentAbsence {
 	return &AgentAbsence{
 		storage: storage,
 		audit:   audit,
@@ -60,7 +60,14 @@ func (a *AgentAbsence) CreateAgentAbsence(ctx context.Context, user *model.Signe
 		return nil, nil, err
 	}
 
-	return a.storage.CreateAgentAbsence(ctx, user, agentID, in, deleteShifts)
+	out, violations, err := a.storage.CreateAgentAbsence(ctx, user, agentID, in, deleteShifts)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	a.audit.publish(ctx, user, auditAbsences, logger.CreateAction, absenceRecord(model.LookupItem{ID: agentID}, out))
+
+	return out, violations, nil
 }
 
 func (a *AgentAbsence) ReadAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) (*model.Absence, error) {
@@ -91,7 +98,14 @@ func (a *AgentAbsence) UpdateAgentAbsence(ctx context.Context, user *model.Signe
 		return nil, err
 	}
 
-	return a.storage.UpdateAgentAbsence(ctx, user, agentID, in)
+	out, err := a.storage.UpdateAgentAbsence(ctx, user, agentID, in)
+	if err != nil {
+		return nil, err
+	}
+
+	a.audit.publish(ctx, user, auditAbsences, logger.UpdateAction, absenceRecord(model.LookupItem{ID: agentID}, out))
+
+	return out, nil
 }
 
 func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, user *model.SignedInUser, agentID, id int64) error {
@@ -99,7 +113,19 @@ func (a *AgentAbsence) DeleteAgentAbsence(ctx context.Context, user *model.Signe
 		return err
 	}
 
-	return a.storage.DeleteAgentAbsence(ctx, user, agentID, id)
+	// The change log keeps the last state of what is deleted.
+	last, err := a.storage.ReadAgentAbsence(ctx, user, agentID, id)
+	if err != nil {
+		return err
+	}
+
+	if err := a.storage.DeleteAgentAbsence(ctx, user, agentID, id); err != nil {
+		return err
+	}
+
+	a.audit.publish(ctx, user, auditAbsences, logger.DeleteAction, absenceRecord(model.LookupItem{ID: agentID}, last))
+
+	return nil
 }
 
 // CreateAgentsAbsences sets the ranges for every agent, up to a team of 200 agents over a month.
@@ -120,7 +146,22 @@ func (a *AgentAbsence) CreateAgentsAbsences(ctx context.Context, user *model.Sig
 		return nil, nil, err
 	}
 
-	return a.storage.CreateAgentsAbsences(ctx, user, agentIDs, absenceDays(ranges, days), deleteShifts)
+	out, violations, err := a.storage.CreateAgentsAbsences(ctx, user, agentIDs, absenceDays(ranges, days), deleteShifts)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	var records []*logger.Record
+
+	for _, agent := range out {
+		for _, absence := range agent.Absence {
+			records = append(records, absenceRecord(agent.Agent, absence))
+		}
+	}
+
+	a.audit.publish(ctx, user, auditAbsences, logger.CreateAction, records...)
+
+	return out, violations, nil
 }
 
 // absenceDays expands the ranges into days, a later range winning a day two of them share.

@@ -480,7 +480,7 @@ func (w *WorkingSchedule) PlanWorkingSchedule(ctx context.Context, read *options
 			return model.Refuse(ErrWorkingScheduleNoWorkingConditions, vs...)
 		}
 
-		job := &model.Job{Kind: model.JobKindPlanning, DomainID: &user.DomainID, WorkingScheduleID: &schedule.ID, CreatedBy: &user.ID}
+		job := &model.Job{Kind: model.JobKindPlanning, DomainID: &user.DomainID, WorkingScheduleID: &schedule.ID, CreatedBy: &user.ID, CreatedIP: &user.IP}
 		if _, err := NewJob(tx).Enqueue(ctx, job); err != nil {
 			return err
 		}
