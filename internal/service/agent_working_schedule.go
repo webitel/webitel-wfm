@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/webitel/webitel-go-kit/infra/webitel/logger"
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
 	"github.com/webitel/webitel-wfm/infra/webitel/engine"
@@ -37,13 +38,15 @@ type AgentWorkingSchedule struct {
 	storage                storage.AgentWorkingScheduleManager
 	workingScheduleStorage storage.WorkingScheduleManager
 	engine                 *engine.Client
+	audit                  *Audit
 }
 
-func NewAgentWorkingSchedule(storage storage.AgentWorkingScheduleManager, workingScheduleStorage storage.WorkingScheduleManager, engine *engine.Client) *AgentWorkingSchedule {
+func NewAgentWorkingSchedule(storage storage.AgentWorkingScheduleManager, workingScheduleStorage storage.WorkingScheduleManager, engine *engine.Client, audit *Audit) *AgentWorkingSchedule {
 	return &AgentWorkingSchedule{
 		storage:                storage,
 		workingScheduleStorage: workingScheduleStorage,
 		engine:                 engine,
+		audit:                  audit,
 	}
 }
 
@@ -123,11 +126,25 @@ func (a *AgentWorkingSchedule) SearchAgentsWorkingSchedule(ctx context.Context, 
 }
 
 func (a *AgentWorkingSchedule) UpdateShift(ctx context.Context, user *model.SignedInUser, scheduleID, id int64, ver int32, in *model.Shift) (*model.AgentScheduleShift, error) {
-	return a.storage.UpdateShift(ctx, user, scheduleID, id, ver, in)
+	out, err := a.storage.UpdateShift(ctx, user, scheduleID, id, ver, in)
+	if err != nil {
+		return nil, err
+	}
+
+	a.audit.publish(ctx, user, auditSchedules, logger.UpdateAction, scheduleItemRecord(scheduleID, "shifts", id, out))
+
+	return out, nil
 }
 
 func (a *AgentWorkingSchedule) DeleteShift(ctx context.Context, user *model.SignedInUser, scheduleID, id int64, ver int32) (int64, error) {
-	return a.storage.DeleteShift(ctx, user, scheduleID, id, ver)
+	out, err := a.storage.DeleteShift(ctx, user, scheduleID, id, ver)
+	if err != nil {
+		return 0, err
+	}
+
+	a.audit.publish(ctx, user, auditSchedules, logger.DeleteAction, scheduleItemRecord(scheduleID, "shifts", id, nil))
+
+	return out, nil
 }
 
 // CreateAgentsWorkingScheduleShifts writes the template and returns the agents' cells over its dates, with the days it skipped.
@@ -170,6 +187,14 @@ func (a *AgentWorkingSchedule) CreateAgentsWorkingScheduleShifts(ctx context.Con
 	if err != nil {
 		return nil, nil, err
 	}
+
+	// One record per agent: the agent's cells over the template's dates, as they are after the write.
+	records := make([]*logger.Record, 0, len(items))
+	for _, item := range items {
+		records = append(records, scheduleItemRecord(scheduleID, "agents", item.Agent.ID, item))
+	}
+
+	a.audit.publish(ctx, user, auditSchedules, logger.UpdateAction, records...)
 
 	return items, skipped, nil
 }

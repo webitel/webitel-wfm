@@ -6,6 +6,7 @@ type SignedInUser struct {
 	ID       int64
 	DomainID int64
 	Token    string
+	IP       string
 	Object   string
 	UseRBAC  bool
 }

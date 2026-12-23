@@ -8,6 +8,7 @@ import (
 
 	"github.com/webitel/webitel-go-kit/pkg/errors"
 
+	"github.com/webitel/webitel-wfm/infra/server/grpccontext"
 	"github.com/webitel/webitel-wfm/infra/storage/dbsql"
 	"github.com/webitel/webitel-wfm/internal/model"
 )
@@ -58,15 +59,21 @@ func TestPlanWorkingScheduleRefusalsOnPostgres(t *testing.T) {
 // While planning, every write to the schedule refuses and a second Plan says it is already planning; Cancel
 // makes the schedule writable again, and a second Cancel finds nothing to cancel.
 func TestPlanAndCancelWorkingScheduleOnPostgres(t *testing.T) {
-	db, _ := newPostgres(t, planSeed)
-	ctx := userCtx(1, 1)
-	user := &model.SignedInUser{ID: 1, DomainID: 1}
+	db, conn := newPostgres(t, planSeed)
+	user := &model.SignedInUser{ID: 1, DomainID: 1, IP: "10.0.0.1"}
+	ctx := grpccontext.SetUser(context.Background(), user)
 	s := &WorkingSchedule{db: db}
 	shifts := &AgentWorkingSchedule{db: db}
 
 	job, err := s.PlanWorkingSchedule(ctx, readOf(t, ctx, 3), 1)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// The job's records in the change log carry the address it was started from.
+	var ip string
+	if err := conn.QueryRow(context.Background(), "SELECT created_ip FROM wfm.job WHERE id = $1", job.ID).Scan(&ip); err != nil || ip != user.IP {
+		t.Errorf("job started from %q, %v; want %s", ip, err, user.IP)
 	}
 
 	if job.State != model.JobStateQueued || job.CreatedBy == nil || job.CreatedBy.ID != 1 || job.CreatedBy.Name == nil || *job.CreatedBy.Name != "user" || job.FinishedAt != nil {

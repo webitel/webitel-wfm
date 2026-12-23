@@ -3,6 +3,7 @@ package interceptor
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -15,9 +16,9 @@ func LoggingUnaryServerInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		start := time.Now()
 
-		ip := "<not found>"
-		if md, ok := metadata.FromIncomingContext(ctx); ok {
-			ip = getClientIP(md)
+		ip := clientIP(ctx)
+		if ip == "" {
+			ip = "<not found>"
 		}
 
 		h, err := handler(ctx, req)
@@ -35,11 +36,19 @@ func LoggingUnaryServerInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor
 	}
 }
 
-func getClientIP(info metadata.MD) string {
-	ip := strings.Join(info.Get("x-real-ip"), ",")
-	if ip == "" {
-		ip = strings.Join(info.Get("x-forwarded-for"), ",")
+// clientIP is the client's address as the proxies forwarded it: the first one in a list, empty when none parses,
+// since the change log stores it as inet.
+func clientIP(ctx context.Context) string {
+	md, _ := metadata.FromIncomingContext(ctx)
+
+	for _, key := range []string{"x-real-ip", "x-forwarded-for"} {
+		for _, v := range md.Get(key) {
+			first, _, _ := strings.Cut(v, ",")
+			if addr, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
+				return addr.String()
+			}
+		}
 	}
 
-	return ip
+	return ""
 }

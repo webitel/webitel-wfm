@@ -8,8 +8,6 @@ require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
 	buf.build/gen/go/webitel/engine/grpc/go v1.6.2-20260514114320-059aef6effba.1
 	buf.build/gen/go/webitel/engine/protocolbuffers/go v1.36.12-20260514114320-059aef6effba.2
-	buf.build/gen/go/webitel/logger/grpc/go v1.6.2-20260416145218-c8c0564a5ed9.1
-	buf.build/gen/go/webitel/logger/protocolbuffers/go v1.36.12-20260416145218-c8c0564a5ed9.2
 	buf.build/gen/go/webitel/webitel-go/grpc/go v1.6.2-20260528093848-00aedb783a79.1
 	buf.build/gen/go/webitel/webitel-go/protocolbuffers/go v1.36.12-20260528093848-00aedb783a79.1
 	buf.build/go/protovalidate v1.4.0
@@ -19,6 +17,7 @@ require (
 	github.com/jackc/pgerrcode v0.0.0-20250907135507-afb5586c32a6
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/pressly/goose/v3 v3.28.0
+	github.com/rabbitmq/amqp091-go v1.14.0
 	github.com/spf13/pflag v1.0.10
 	github.com/stretchr/testify v1.12.1
 	github.com/urfave/cli/v2 v2.27.7
@@ -30,6 +29,7 @@ require (
 	github.com/webitel/webitel-go-kit/infra/pgw v0.0.0-20260901092450-f7cbb06aceb5
 	github.com/webitel/webitel-go-kit/infra/pubsub/rabbitmq v0.0.0-20260901092450-f7cbb06aceb5
 	github.com/webitel/webitel-go-kit/infra/transport v0.0.0-20260901092450-f7cbb06aceb5
+	github.com/webitel/webitel-go-kit/infra/webitel/logger v0.1.0
 	github.com/webitel/webitel-go-kit/pkg/errors v0.2.0
 	github.com/webitel/webitel-go-kit/pkg/etag v0.3.1-0.20261125100654-bf93e50f9f7e
 	github.com/webitel/webitel-go-kit/pkg/interceptors v0.1.1
@@ -84,7 +84,6 @@ require (
 	github.com/mitchellh/go-homedir v1.1.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
-	github.com/rabbitmq/amqp091-go v1.14.0 // indirect
 	github.com/russross/blackfriday/v2 v2.1.0 // indirect
 	github.com/sagikazarmark/locafero v0.11.0 // indirect
 	github.com/sethvargo/go-retry v0.4.0 // indirect
